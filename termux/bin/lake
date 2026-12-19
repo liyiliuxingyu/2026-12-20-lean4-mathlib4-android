@@ -1,0 +1,6 @@
+#!/data/data/com.termux/files/usr/bin/sh
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+TC="$HERE/toolchain"
+export LD_LIBRARY_PATH="$TC/lib/lean${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export PATH="$TC/bin:$PATH"
+exec "$TC/bin/lake" "$@"

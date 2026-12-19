@@ -1,0 +1,68 @@
++ date
+Sun Dec 20 06:58:57 CST 2026
++ echo HOME=/data/data/com.termux/files/home PREFIX=/data/data/com.termux/files/usr SHELL=/data/data/com.termux/files/usr/bin/zsh
+HOME=/data/data/com.termux/files/home PREFIX=/data/data/com.termux/files/usr SHELL=/data/data/com.termux/files/usr/bin/zsh
++ command -v tar gzip
+/data/data/com.termux/files/usr/bin/tar
+/data/data/com.termux/files/usr/bin/gzip
++ df -h /data/data/com.termux/files/home
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-73 224G 196G   28G  88% /storage/emulated/999/Android/data
++ TAR=/sdcard/Download/DSH-Go/lean4-termux.tar.gz
++ '[' '!' -f /sdcard/Download/DSH-Go/lean4-termux.tar.gz ']'
++ ls -la /sdcard/Download/DSH-Go/lean4-termux.tar.gz
+-rw-rw----. 1 u0_a269 media_rw 3830644643 Dec 20 06:56 /sdcard/Download/DSH-Go/lean4-termux.tar.gz
++ command -v sha256sum
++ '[' -f /sdcard/Download/DSH-Go/lean4-termux.tar.gz.sha256 ']'
++ cd /sdcard/Download/DSH-Go
++ sha256sum -c lean4-termux.tar.gz.sha256
+lean4-termux.tar.gz: OK
++ termux-wake-lock
++ '[' -e /data/data/com.termux/files/home/lean4 ']'
++ mkdir -p /data/data/com.termux/files/home
++ cd /data/data/com.termux/files/home
++ tar -xzf /sdcard/Download/DSH-Go/lean4-termux.tar.gz -C /data/data/com.termux/files/home
++ chmod -R u+rwX /data/data/com.termux/files/home/lean4
++ chmod +x /data/data/com.termux/files/home/lean4/toolchain/bin/cadical /data/data/com.termux/files/home/lean4/toolchain/bin/lake /data/data/com.termux/files/home/lean4/toolchain/bin/lean /data/data/com.termux/files/home/lean4/toolchain/bin/leanc /data/data/com.termux/files/home/lean4/toolchain/bin/leanchecker /data/data/com.termux/files/home/lean4/toolchain/bin/leanexport /data/data/com.termux/files/home/lean4/toolchain/bin/leanir /data/data/com.termux/files/home/lean4/toolchain/bin/leantar /data/data/com.termux/files/home/lean4/bin/lake /data/data/com.termux/files/home/lean4/bin/lean
++ HOOK='[ -f "$HOME/lean4/env.sh" ] && . "$HOME/lean4/env.sh"'
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ '[' -f /data/data/com.termux/files/home/.bashrc ']'
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ '[' -f /data/data/com.termux/files/home/.zshrc ']'
++ grep -qF lean4/env.sh /data/data/com.termux/files/home/.zshrc
++ printf '\n# Lean 4 + mathlib4 (Termux)\n%s\n' '[ -f "$HOME/lean4/env.sh" ] && . "$HOME/lean4/env.sh"'
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ '[' -f /data/data/com.termux/files/home/.profile ']'
++ '[' -f /data/data/com.termux/files/home/.bashrc ']'
++ printf '# Lean 4 + mathlib4 (Termux)\n%s\n' '[ -f "$HOME/lean4/env.sh" ] && . "$HOME/lean4/env.sh"'
++ . /data/data/com.termux/files/home/lean4/env.sh
+++ export LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ case ":$PATH:" in
+++ export PATH=/data/data/com.termux/files/home/lean4/bin:/data/data/com.termux/files/usr/bin
+++ PATH=/data/data/com.termux/files/home/lean4/bin:/data/data/com.termux/files/usr/bin
++ command -v lean lake
+/data/data/com.termux/files/home/lean4/bin/lean
+/data/data/com.termux/files/home/lean4/bin/lake
++ lean --version
+Lean (version 4.38.0, aarch64-unknown-linux-android30, commit f0762daa887268d43a6198ba4c4eed7f8e3ad59b, Release)
++ lake --version
+Lake version 5.0.0-src+f0762da (Lean version 4.38.0)
++ cd /data/data/com.termux/files/home/lean4/test
++ echo '=== basic.lean ==='
+=== basic.lean ===
++ lean basic.lean
+basic.lean:1:0: warning: 
+'Mathlib.Data.Real.Basic' has been deprecated: please replace this import by
+
+import Mathlib.Basic.Real.Basic
+basic.lean:4:7: error(lean.unknownIdentifier): Unknown constant `Real.sin_sq_add_cos_sq`
+
+real	0m24.491s
+user	0m3.139s
+sys	0m7.095s
++ echo BASIC_EXIT=1
+BASIC_EXIT=1
++ echo '=== demo.lean ==='
+=== demo.lean ===
++ lean demo.lean

@@ -1,0 +1,34 @@
++ date
+Sun Dec 20 07:12:51 CST 2026
++ cp /sdcard/Download/DSH-Go/fixed/basic.lean /sdcard/Download/DSH-Go/fixed/medium.lean /sdcard/Download/DSH-Go/fixed/demo.lean /data/data/com.termux/files/home/lean4/test/
++ . /data/data/com.termux/files/home/lean4/env.sh
+++ export LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ case ":$PATH:" in
++ cd /data/data/com.termux/files/home/lean4/test
++ termux-wake-lock
++ lean --version
+Lean (version 4.38.0, aarch64-unknown-linux-android30, commit f0762daa887268d43a6198ba4c4eed7f8e3ad59b, Release)
++ echo '=== basic.lean ==='
+=== basic.lean ===
++ lean basic.lean
+45
+
+real	0m18.630s
+user	0m3.065s
+sys	0m6.479s
++ echo BASIC_EXIT=0
+BASIC_EXIT=0
++ echo '=== medium.lean ==='
+=== medium.lean ===
++ lean medium.lean
+Real.sin_sq_add_cos_sq (x : ℝ) : Real.sin x ^ 2 + Real.cos x ^ 2 = 1
+
+real	0m16.268s
+user	0m3.441s
+sys	0m6.293s
++ echo MEDIUM_EXIT=0
+MEDIUM_EXIT=0
++ termux-wake-unlock
++ echo TESTS_DONE
+TESTS_DONE

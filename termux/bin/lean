@@ -1,0 +1,11 @@
+#!/data/data/com.termux/files/usr/bin/sh
+HERE=$(cd "$(dirname "$0")/.." && pwd)
+TC="$HERE/toolchain"
+ML="$HERE/mathlib4"
+export LD_LIBRARY_PATH="$TC/lib/lean${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+LEANP="$ML/.lake/build/lib/lean"
+for d in "$ML"/.lake/packages/*/.lake/build/lib/lean; do
+  [ -d "$d" ] && LEANP="$LEANP:$d"
+done
+export LEAN_PATH="$LEANP${LEAN_PATH:+:$LEAN_PATH}"
+exec "$TC/bin/lean" "$@"

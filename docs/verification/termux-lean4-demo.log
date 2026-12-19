@@ -1,0 +1,24 @@
++ date
+Sun Dec 20 07:13:59 CST 2026
++ termux-wake-lock
++ . /data/data/com.termux/files/home/lean4/env.sh
+++ export LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ LEAN4_PREFIX=/data/data/com.termux/files/home/lean4
+++ case ":$PATH:" in
++ cd /data/data/com.termux/files/home/lean4/test
++ lean --version
+Lean (version 4.38.0, aarch64-unknown-linux-android30, commit f0762daa887268d43a6198ba4c4eed7f8e3ad59b, Release)
++ echo '=== demo.lean (import Mathlib) ==='
+=== demo.lean (import Mathlib) ===
++ lean demo.lean
+Real.sin_sq_add_cos_sq (x : ℝ) : Real.sin x ^ 2 + Real.cos x ^ 2 = 1
+45
+
+real	1m32.401s
+user	0m11.196s
+sys	0m32.829s
++ echo DEMO_EXIT=0
+DEMO_EXIT=0
++ termux-wake-unlock
++ echo DEMO_DONE
+DEMO_DONE

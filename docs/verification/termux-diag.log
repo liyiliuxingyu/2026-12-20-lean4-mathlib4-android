@@ -1,0 +1,61 @@
++ date
+Sun Dec 20 06:58:24 CST 2026
++ uname -a
+Linux localhost 5.10.246-android12-9-o-g4d535811ba4c #1 SMP PREEMPT Mon Aug 24 07:16:31 UTC 2026 aarch64 Android
++ echo HOME=/data/data/com.termux/files/home
+HOME=/data/data/com.termux/files/home
++ echo SHELL=/data/data/com.termux/files/usr/bin/zsh
+SHELL=/data/data/com.termux/files/usr/bin/zsh
++ echo PREFIX=/data/data/com.termux/files/usr
+PREFIX=/data/data/com.termux/files/usr
++ echo TERMUX_VERSION=0.118.0
+TERMUX_VERSION=0.118.0
++ id
+uid=10291(u0_a291) gid=10291(u0_a291) groups=10291(u0_a291),3003(inet),9997(everybody),20291(u0_a291_cache),50291(all_a291) context=u:r:untrusted_app_27:s0:c35,c257,c512,c768
++ df -h /data/data/com.termux/files/home
+Filesystem       Size Used Avail Use% Mounted on
+/dev/block/dm-73 224G 196G   28G  88% /storage/emulated/999/Android/data
++ command -v tar gzip zstd lean lake
+/data/data/com.termux/files/usr/bin/tar
+/data/data/com.termux/files/usr/bin/gzip
+/data/data/com.termux/files/usr/bin/zstd
++ ls -la /data/data/com.termux/files/home
++ head -30
+total 43
+drwx------. 10 u0_a291 u0_a291 3440 Dec 20 06:58 .
+drwxrwx--x.  4 u0_a291 u0_a291 3440 Dec 19 22:17 ..
+drwx------.  3 u0_a291 u0_a291 3440 Dec 19 23:41 .cache
+drwx------.  2 u0_a291 u0_a291 3440 Dec 19 23:38 .config
+drwx------. 13 u0_a291 u0_a291 3440 Dec 19 23:41 .oh-my-zsh
+drwx------.  2 u0_a291 u0_a291 3440 Dec 19 23:37 .ssh
+drwx------.  2 u0_a291 u0_a291 3440 Dec 19 23:41 .termux
+drwx------. 10 u0_a291 u0_a291 3440 Dec 19 23:40 .termux-beautify-backup
+-rw-------.  1 u0_a291 u0_a291  336 Dec 20 06:58 .zsh_history
+-rw-------.  1 u0_a291 u0_a291 2067 Dec 19 23:41 .zshrc
+drwx------.  3 u0_a291 u0_a291 3440 Dec 20 00:18 lean-test
+drwx------.  2 u0_a291 u0_a291 3440 Dec 19 23:41 storage
++ ls -la /data/data/com.termux/files/home/lean4
++ echo NO_LEAN4_DIR
+NO_LEAN4_DIR
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ echo '== /data/data/com.termux/files/home/.bashrc'
+== /data/data/com.termux/files/home/.bashrc
++ tail -8 /data/data/com.termux/files/home/.bashrc
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ echo '== /data/data/com.termux/files/home/.zshrc'
+== /data/data/com.termux/files/home/.zshrc
++ tail -8 /data/data/com.termux/files/home/.zshrc
+  alias cat='bat --paging=never --style=plain'
+  alias catn='bat --paging=never'
+fi
+command -v fastfetch >/dev/null 2>&1 && alias ff='fastfetch'
+command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init zsh)"
+if command -v fzf >/dev/null 2>&1; then
+  source <(fzf --zsh) 2>/dev/null || true
+fi
++ for f in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.profile"
++ echo '== /data/data/com.termux/files/home/.profile'
+== /data/data/com.termux/files/home/.profile
++ tail -8 /data/data/com.termux/files/home/.profile
++ echo DIAG_DONE
+DIAG_DONE

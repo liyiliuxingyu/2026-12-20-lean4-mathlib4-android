@@ -1,0 +1,42 @@
+diff --git a/src/stdlib.make.in b/src/stdlib.make.in
+index f963c855..c49648ee 100644
+--- a/src/stdlib.make.in
++++ b/src/stdlib.make.in
+@@ -6,7 +6,9 @@ SHELL := $(LEAN_BASH) -eo pipefail
+ 
+ # any absolute path to the stdlib breaks the Makefile
+ export LEAN_PATH=
+-ifeq "${USE_LAKE}" "ON"
++ifneq "${LEAN_CC_EXE}" ""
++  export LEAN_CC=${LEAN_CC_EXE}
++else ifeq "${USE_LAKE}" "ON"
+   export LEAN_CC=${CMAKE_C_COMPILER}
+ else
+   export LEAN_CC=${CMAKE_C_COMPILER_LAUNCHER} ${CMAKE_C_COMPILER}
+@@ -200,9 +202,12 @@ $(OUTLIB)/libLake_shared$(SO): $(OUTLIB)/libInit_shared$(SO) $(OUTLIB)/libleansh
+ 
+ libLake_shared: $(OUTLIB)/libLake_shared$(SO)
+ 
+-$(OUTBIN)/lake$(EXE): ${LIB}/temp/LakeMain.*o.export $(OUTLIB)/libLake_shared$(SO)
++$(OUTBIN)/lake$(EXE): ${LIB}/temp/LakeMain.*o.export $(OUTLIB)/libLake_shared$(SO) ${LIB}/lean/libLeanExport-nomain.a
+ 	$(link-preamble)
+-	$(LEANC_SH) $< -lLake_shared ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEANC_OPTS} -o $@
++	$(LEANC_SH) $< -lLake_shared -Wl,--whole-archive ${LIB}/lean/libLake.a ${LIB}/lean/libLeanExport-nomain.a -Wl,--no-whole-archive ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEANC_OPTS} -o $@
++
++${LIB}/lean/libLeanExport-nomain.a: ${LIB}/lean/libLeanExport.a
++	cp $< $@ && /usr/bin/llvm-ar d $@ LeanExport.c.o.export || true
+ 
+ lake: $(OUTBIN)/lake$(EXE)
+ 
+@@ -235,9 +240,9 @@ $(OUTBIN)/leanexport$(EXE): $(OUTARC)/libLeanExport.a
+ 
+ leanexport: $(OUTBIN)/leanexport$(EXE)
+ 
+-$(OUTBIN)/leanchecker$(EXE): $(OUTARC)/libLeanChecker.a $(OUTLIB)/libLake_shared$(SO)
++$(OUTBIN)/leanchecker$(EXE): $(OUTARC)/libLeanChecker.a $(OUTLIB)/libLake_shared$(SO) ${LIB}/lean/libLeanExport-nomain.a
+ 	$(link-preamble)
+-	$(LEANC_SH) $< -lLake_shared ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEAN_EXE_LINKER_FLAGS} ${LEANC_OPTS} -o $@
++	$(LEANC_SH) -Wl,--whole-archive $< ${LIB}/lean/libLake.a ${LIB}/lean/libLeanExport-nomain.a -Wl,--no-whole-archive -lLake_shared ${CMAKE_EXE_LINKER_FLAGS_MAKE} ${CMAKE_DYN_EXE_LINKER_FLAGS_MAKE} ${LEAN_EXE_LINKER_FLAGS} ${LEANC_OPTS} -o $@
+ 
+ leanchecker: $(OUTBIN)/leanchecker$(EXE)
+ 

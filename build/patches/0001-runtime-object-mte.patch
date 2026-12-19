@@ -1,0 +1,116 @@
+diff --git a/src/runtime/object.cpp b/src/runtime/object.cpp
+index b431f9e0..8acc4b96 100644
+--- a/src/runtime/object.cpp
++++ b/src/runtime/object.cpp
+@@ -284,60 +284,17 @@ extern "C" LEAN_EXPORT void lean_free_object(lean_object * o) {
+     }
+ }
+ 
+-static inline lean_object * get_next(lean_object * o) {
+-    if (sizeof(void*) == 8) {
+-        size_t header = ((size_t*)o)[0];
+-        LEAN_BYTE(header, 7) = 0;
+-        LEAN_BYTE(header, 6) = 0;
+-        return (lean_object*)(header);
+-    } else {
+-        // 32-bit version
+-        return ((lean_object**)o)[0];
+-    }
+-}
+-
+-// See the docstring on `lean_object*` for details about pointer packing.
+-#if defined(__has_feature)
+-    #if __has_feature(hwaddress_sanitizer)
+-        #define LEAN_HAS_HWASAN 1
+-    #endif
+-#endif
+-#if defined(LEAN_HAS_HWASAN) || defined(__SANITIZE_HWADDRESS__) || \
+-    defined(__ARM_FEATURE_MEMORY_TAGGING)
+-    #define LEAN_PTR_PACKING_SAFE false
+-#else
+-    #define LEAN_PTR_PACKING_SAFE true
+-#endif
+-
+-static_assert(sizeof(void*) != 8 || LEAN_PTR_PACKING_SAFE,
+-    "Cannot compile with HWASAN or ARM MTE enabled; on 64-bit machines, "
+-    "the pointer packing in `set_next` truncates the top byte used by these features.\n"
+-    "See https://github.com/leanprover/lean4/issues/13113.");
+-
+-static inline void set_next(lean_object * o, lean_object * n) {
+-    if (sizeof(void*) == 8) {
+-        uint16_t hi;
+-        memcpy(&hi, (char*)o + 6, 2);
+-        size_t header = ((size_t)hi << 48) | (size_t)n;
+-        memcpy(o, &header, 8);
+-    } else {
+-        // 32-bit version
+-        ((lean_object**)o)[0] = n;
+-    }
+-}
+-
+-static inline void push_back(lean_object * & todo, lean_object * v) {
+-    set_next(v, todo);
+-    todo = v;
++static inline void push_back(std::vector<lean_object*> & todo, lean_object * v) {
++    todo.push_back(v);
+ }
+ 
+-static inline lean_object * pop_back(lean_object * & todo) {
+-    lean_object * r = todo;
+-    todo = get_next(todo);
++static inline lean_object * pop_back(std::vector<lean_object*> & todo) {
++    lean_object * r = todo.back();
++    todo.pop_back();
+     return r;
+ }
+ 
+-static inline void dec(lean_object * o, lean_object* & todo) {
++static inline void dec(lean_object * o, std::vector<lean_object*> & todo) {
+     if (lean_is_scalar(o))
+         return;
+     if (LEAN_LIKELY(lean_internal_get_rc(o) > 1)) {
+@@ -383,7 +340,7 @@ static void deactivate_promise(lean_promise_object * t);
+ 
+ /* The deletion worklist is passed by value and returned rather than by reference so that it can
+    live in a register across the constructor loop, which is by far the hottest deletion path. */
+-static object * lean_del_core_other(object * o, uint8 tag, object * todo) {
++static void lean_del_core_other(object * o, uint8 tag, std::vector<object*> & todo) {
+     switch (tag) {
+     case LeanClosure: {
+         object ** it  = lean_closure_arg_cptr(o);
+@@ -427,19 +384,17 @@ static object * lean_del_core_other(object * o, uint8 tag, object * todo) {
+     default:
+         lean_unreachable();
+     }
+-    return todo;
+ }
+ 
+-static object * lean_del_core(object * o, object * todo) {
++static void lean_del_core(object * o, std::vector<object*> & todo) {
+     uint8 tag = lean_ptr_tag(o);
+     if (LEAN_LIKELY(tag <= LeanMaxCtorTag)) {
+         object ** it  = lean_ctor_obj_cptr(o);
+         object ** end = it + lean_ctor_num_objs(o);
+         for (; it != end; ++it) dec(*it, todo);
+         lean_free_small_object(o);
+-        return todo;
+     } else {
+-        return lean_del_core_other(o, tag, todo);
++        lean_del_core_other(o, tag, todo);
+     }
+ }
+ 
+@@ -475,10 +430,10 @@ extern "C" LEAN_EXPORT void lean_dec_ref_cold(lean_object * o) {
+         if (std::atomic_fetch_add_explicit(lean_get_rc_mt_addr(o), 1, std::memory_order_acq_rel) != -1)
+             return;
+     }
+-    object * todo = nullptr;
++    std::vector<object*> todo;
+     while (true) {
+-        todo = lean_del_core(o, todo);
+-        if (todo == nullptr)
++        lean_del_core(o, todo);
++        if (todo.empty())
+             return;
+         o = pop_back(todo);
+     }

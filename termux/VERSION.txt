@@ -1,0 +1,3 @@
+Lean: leanprover/lean4 v4.38.0-rc2 commit f0762daa887268d43a6198ba4c4eed7f8e3ad59b
+mathlib4: master commit 094c6c4dd69cbfc98c60cc6559c824c4b975888f (2026-12-19 15:48 UTC)
+Target: Termux aarch64 Android bionic

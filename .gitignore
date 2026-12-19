@@ -1,0 +1,15 @@
+# Build artifacts and large prebuilt packages
+*.apk
+*.tar
+*.tar.gz
+*.tar.zst
+*.so
+*.a
+*.o
+*.olean
+*.ilean
+
+# Editor / OS
+.DS_Store
+__pycache__/
+*.swp

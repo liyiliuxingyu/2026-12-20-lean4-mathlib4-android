@@ -51,6 +51,26 @@ assets/
 把 `assets/` 与编译后的 `classes.dex` 一起打包，源码目录没有 Gradle 脚本。
 预编译 APK 约 3.19 GB，本机路径 `/sdcard/Download/DSH-Go/lean4-android.apk`，**未上传 GitHub**（超过单文件限制）。
 
+### 构建脚本
+
+[`android-app/scripts/build-apk.sh`](../android-app/scripts/build-apk.sh) 把上述步骤脚本化：
+
+```bash
+chmod +x android-app/scripts/build-apk.sh
+ANDROID_JAR=/path/android.jar \
+BUILD_TOOLS=/path/android-14 \          # 解压后的 build-tools（含 aapt2、lib/d8.jar、lib/apksigner.jar）
+TOOLCHAIN_DIR=/path/toolchain \         # build/assemble-android.sh 产出的 bionic 工具链
+MATHLIB_DIR=/path/mathlib4/.lake/build/lib/lean \
+FONT=/path/JuliaMono-Regular.ttf \
+WORK_DIR=/tmp/apk-out \
+  android-app/scripts/build-apk.sh
+```
+
+- 脚本会校验 `Init/Std/Lake` 完整标准库和 mathlib 的 `.olean/.private/.server/.ir/.sig` 文件并按目录结构放入 `assets/`，再编译 dex、打包、debug 签名并校验；
+- 也可以先准备好 `ASSETS_DIR`（包含 `toolchain/`、`mathlib/`、`fonts/`）直接传给脚本跳过暂存；
+- 没有 Android SDK 的主机可用 `AAPT2='qemu-x86_64-static -L /x86root /path/aapt2'` 之类的包装命令；
+- 缺少 `FONT` 时回退系统 monospace（仍能构建）。
+
 ## 当前状态与限制
 
 - APK 使用 Lean **4.38.0-rc1** 与 mathlib4 `38b052b`；仓库中 Termux 版本使用更新后的

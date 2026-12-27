@@ -24,6 +24,16 @@
 - 函数索引构建与校验：`artifacts/decl-index/REPORT.md`、`validation.json`；`Real.sin_sq_add_cos_sq`、`Nat.add_comm`、`List.sum` 等验证通过。
 - 字体/符号审计：见上述报告。
 
+## 黑屏审计（ui-audit，静态分析，无手机）
+
+完整报告：[rust-app-ui-audit.md](rust-app-ui-audit.md)。结论：**未发现确定的死锁/死循环/panic 路径**；按可能性排序：
+1. 首个 `ui()` 帧在编辑器文本栈（自定义 layouter / CompletionPopup / 首次字体 face 初始化）中卡住或极慢（~30–35%）；
+2. 首次 CJK 字体 face 初始化 / 新 epaint 文本栈异常（~20–25%）。**事实纠正：epaint 0.38 在 Android 用 harfrust + skrifa + vello（不是 ab_glyph）**，所以此前“ab_glyph CFF 风险”的说法不成立；build14 的 TTF 切换不是已证实修复，且 TTF 全量 glyph 扫描可能更慢；
+3. Manifest 的 `supportsPictureInPicture` / `resizeableActivity` 与 ColorOS 视频画中画窗口合成异常（~20–25%）。三张黑屏截图共同点：状态栏只剩绿色电池（时间/信号不可见），与“黑色应用窗口盖住状态栏”一致；build7 无 PiP 属性且正常；build11/12/13 带 PiP 属性且黑屏（build11/12 同时有崩溃）。build14 移除 PiP 属性是**有证据支持**的方向（`dev-nopip.apk` 与 build13 仅 manifest 不同）。
+4. `ui()` 完成但 EGL 呈现黑屏（~15%）；
+5. `decls.tsv` 后台加载（<5%，无锁反转）。
+- 现有 build13 日志无法区分“卡在 ui()”与“首帧完成但黑屏”；build15 起记录帧/阶段日志与安全开关，build16 额外记录选中的字体资产、`ui: frame N done`，并支持 `files/small_fonts`。手机接回后按 `artifacts/ui-audit/REPORT.md` §T1–T7 测试矩阵执行（T1 先看 ui.log 最后阶段；frame 2 是否出现直接区分 UI 卡住 vs 窗口/呈现问题）。
+
 ## 可复现资产与哈希
 
 - 4.39 工具链 artifact zip：719,886,494 B，sha256 `57e4bd2b4431e5220ce1d7b52a0f31a1c67be2481b888722fbb1e3e1812fb3a7`（Actions run 52095248925 / artifact 17971895246；zip 内 `lean4-rc2-android-toolchain.tar.zst`）。

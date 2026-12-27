@@ -141,8 +141,9 @@ struct LeanApp {
 impl LeanApp {
     fn new(cc: &eframe::CreationContext<'_>, engine: Engine, android_app: AndroidApp, assets: Arc<AssetManager>, data_dir: PathBuf) -> Self {
         ui_log(&data_dir, "new: start");
-        install_fonts(&cc.egui_ctx, &assets);
-        ui_log(&data_dir, "new: fonts done");
+        let small_fonts = data_dir.join("small_fonts").exists();
+        let font_desc = install_fonts(&cc.egui_ctx, &assets, small_fonts);
+        ui_log(&data_dir, &format!("new: fonts done (small_fonts={small_fonts}; {font_desc})"));
         cc.egui_ctx.set_visuals(egui::Visuals::light());
         let symbols = load_symbol_db(&assets);
         ui_log(&data_dir, &format!("new: symbols done ({} abbrevs, {} cats)", symbols.abbrevs.len(), symbols.categories.len()));
@@ -746,6 +747,7 @@ impl eframe::App for LeanApp {
         if busy || self.dirty || self.hover_due.is_some() || self.comp_due.is_some() || hover_pending || comp_pending || lib_loading || self.view == View::Library {
             ui.ctx().request_repaint_after(Duration::from_millis(120));
         }
+        if trace { ui_log(&self.data_dir, &format!("ui: frame {} done", self.frame_no)); }
     }
 }
 
@@ -1217,7 +1219,7 @@ fn load_symbol_db(assets: &AssetManager) -> SymbolDb {
     SymbolDb { categories, abbrevs }
 }
 
-fn install_fonts(ctx: &egui::Context, assets: &AssetManager) {
+fn install_fonts(ctx: &egui::Context, assets: &AssetManager, small_fonts: bool) -> String {
     let mut fonts = egui::FontDefinitions::default();
     fonts.font_data.insert(
         "julia".to_owned(),
@@ -1225,14 +1227,30 @@ fn install_fonts(ctx: &egui::Context, assets: &AssetManager) {
     );
     let mut mono_prefix: Vec<String> = vec!["julia".to_owned()];
     let mut prop_prefix: Vec<String> = Vec::new();
-    if let Ok(bytes) = extract::read_asset_bytes(assets, "NotoSansMath-Regular.ttf") {
-        fonts.font_data.insert("notomath".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
-        mono_prefix.push("notomath".to_owned());
-        prop_prefix.push("notomath".to_owned());
+    let mut desc = String::from("julia=embedded");
+    if !small_fonts {
+        if let Ok(bytes) = extract::read_asset_bytes(assets, "NotoSansMath-Regular.ttf") {
+            desc.push_str(&format!(", math={}B", bytes.len()));
+            fonts.font_data.insert("notomath".to_owned(), Arc::new(egui::FontData::from_owned(bytes)));
+            mono_prefix.push("notomath".to_owned());
+            prop_prefix.push("notomath".to_owned());
+        } else {
+            desc.push_str(", math=missing");
+        }
     }
-    let cjk_bytes = extract::read_asset_bytes(assets, "NotoSansSC-Regular.ttf")
-        .or_else(|_| extract::read_asset_bytes(assets, "NotoSansSC-Regular.otf"))
-        .unwrap_or_else(|_| include_bytes!("../assets/ui-cjk.ttf").to_vec());
+    let cjk_bytes: Vec<u8> = if small_fonts {
+        desc.push_str(", cjk=embedded-ui-cjk");
+        include_bytes!("../assets/ui-cjk.ttf").to_vec()
+    } else if let Ok(bytes) = extract::read_asset_bytes(assets, "NotoSansSC-Regular.ttf") {
+        desc.push_str(&format!(", cjk=NotoSansSC-Regular.ttf:{}B", bytes.len()));
+        bytes
+    } else if let Ok(bytes) = extract::read_asset_bytes(assets, "NotoSansSC-Regular.otf") {
+        desc.push_str(&format!(", cjk=NotoSansSC-Regular.otf:{}B", bytes.len()));
+        bytes
+    } else {
+        desc.push_str(", cjk=fallback-ui-cjk(asset missing)");
+        include_bytes!("../assets/ui-cjk.ttf").to_vec()
+    };
     fonts.font_data.insert("cjk".to_owned(), Arc::new(egui::FontData::from_owned(cjk_bytes)));
     mono_prefix.push("cjk".to_owned());
     prop_prefix.push("cjk".to_owned());
@@ -1244,6 +1262,7 @@ fn install_fonts(ctx: &egui::Context, assets: &AssetManager) {
     fonts.families.insert(FontFamily::Monospace, mono_prefix);
     fonts.families.insert(FontFamily::Proportional, prop_prefix);
     ctx.set_fonts(fonts);
+    desc
 }
 
 #[cfg(target_os = "android")]

@@ -1,0 +1,49 @@
+# Rust App 验证记录（Lean 4.39 nightly + 本地 mathlib4）
+
+日期：2026-12-27（Asia/Shanghai）。设备：OPPO/OnePlus PFZM10，Android 15（API 35），arm64-v8a，序列号 6DQSPN6HZ9AQUO4X。
+
+> 说明：本文件记录**实际做过**的验证，以及未完成/失败的部分，不代替最终用户验收。
+
+## 构建与环境
+
+- Lean 工具链：`4.39.0-nightly-2026-12-17`，commit `9afc056e21744a3cefba1dc459201b4f3e881c72`（GitHub Actions 交叉编译，NDK r30；artifact 719,886,494 B）。
+- mathlib4：`C:\apps\mathlib4` 预编译 oleans，9,247 模块 / 46,235 产物；`Init.olean` 头版本与 commit 匹配。
+- Rust：1.100（`C:\apps\rust`），cargo-ndk 4.1.2，NDK r30，build-tools 37.0，platform 37.2，JDK 21。
+- 4.39 函数索引：`rust-app/assets/decls.tsv`，341,190 行，77,365,459 B，sha256 `e735f9a3db0a0424dc3963cff0b2447abbd7253d357c9ea7f8e7bcc7ff292e05`（生成 287.85 s；0 duplicate names、0 bad columns；988 source-line checks 全部通过）。
+- 字体：Noto Sans SC / Noto Sans Math（OFL）；全量审计见 `artifacts/fonts/REPORT.md`；GB2312 6763/6763、UI 370/370、palette 399/399。
+- 符号：官方 vscode-lean4 缩写 1,865 条；符号面板 479 条 / 15 类。
+- `cargo ndk -t arm64-v8a -P 30 check --release`：通过（仅 warnings）。
+- `cargo ndk ... build --release`：build14 成功，`liblean4_android.so` 9,918,584 B。
+
+## Host 侧验证
+
+- 快照路线（放弃）：本地 mathlib4 仅 1 对模块地址区间重叠（与 leanprover/lean4#17500 一致）：
+  `Mathlib.Dynamics.Ergodic.MeasurePreserving` (.olean.private) 与 `Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Series` (.olean)；4.39 host 最小复现 `--incr-load` 报 `region_reader: dep regions have overlapping \`base_addr\` ranges`，不重叠对照加载成功。`lean --server` 在 4.39 不转发 `--incr-load`。
+  详见 `artifacts/snapshot-research/REPORT.md`。
+- LSP 探针（host，core profile，无 Mathlib）：`artifacts/lsp-probe/REPORT.md`：capabilities、hover=MarkupContent、completion 返回 atomic label（无 insertText/textEdit，需按最后一个点后的部分替换）、workspace/symbol 仅 workspace 内。真实 Mathlib 在 4 GB host 上超时，未取得 host Mathlib 数据。
+- 函数索引构建与校验：`artifacts/decl-index/REPORT.md`、`validation.json`；`Real.sin_sq_add_cos_sq`、`Nat.add_comm`、`List.sum` 等验证通过。
+- 字体/符号审计：见上述报告。
+
+## 真机验证（此前版本，rc1 4.38 数据；已安装过 dev shell 包）
+
+- 旧 v3.2 完整包：`import Mathlib` 冷启动 64.1 s。
+- build6（常驻 LSP + TZ 修复）：预热 `LSP compile done errs=0 warns=0 secs=59.41 ok=true was_ready=false`；清空后空文件增量 6.48 s；界面“✓ mathlib4 已就绪”。
+- build7（force Run 改为 didChange）：已构建；因手机被切走/ColorOS 回收，未完成整轮真机计时。
+- 旧 v3.2 与 build6/7 的截图：`artifacts/lsp_04.png`、`artifacts/lsp_05.png`、`artifacts/rust_06.png`。
+
+## 新功能版本（build10–build14）真机情况
+
+- build10（PiP JNI 首次上机）：启动后 0.6 s 原生崩溃 SIGBUS，pc=0x1；定位为 `JavaVM*` 少解引用一层，已修。
+- build13（移除 PiP 运行时调用、加入 UI 阶段日志、TTF 偏好）：
+  - 进程不崩溃；`files/ui.log` 记录 `android_main → new: fonts/symbols/library → first frame: ui() running`，Lean 后台正常完成预热（rc1 数据 54.80 s）。
+  - 但窗口显示全黑（`screencap` 只有黑色 + 系统视频画中画 + 电池；`dumpsys` 显示任务全屏、窗口 HAS_DRAWN、topResumedActivity 为本 App、`pictureInPictureMode=false`）。
+  - 同一时刻旧 build7 APK 在相同手机状态下渲染正常（`artifacts/old_01.png`）。
+  - 怀疑因素：Manifest 的 `supportsPictureInPicture`/`resizeableActivity`、CFF OTF 字体、`decls.tsv` 后台加载、或新 UI（CompletionPopup/自定义 layouter）。
+- build14（移除 Manifest PiP 属性 + TTF 字体偏好 + UI 阶段日志）：已构建；等待手机重新连接后测试/最终安装。
+- **手机在 2026-12-27 21:03 左右 USB/ADB 断开**（`adb devices` 为空；重启 adb 服务、无线 5555 连接均失败），之后无法继续真机操作。
+
+## 待完成
+
+- 用 build14 dev 包验证黑屏原因（无 PiP 清单 / TTF / 无 decls / 无字体 变体已打好在 `rust-app/build/dev-*.apk`）；如仍黑屏，根据 `files/ui.log` 阶段定位并修复。
+- 安装最终 4.39 完整 APK（约 3.2 GB），验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
+- 更新本文件与 `rust-app/README.md` 的实测数字。

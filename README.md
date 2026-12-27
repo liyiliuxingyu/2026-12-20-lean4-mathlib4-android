@@ -1,5 +1,14 @@
 # 2026-12-20-lean4-mathlib4-android
 
+> **2026-12-27 更新：当前 App 已重写为纯 Rust（eframe/egui + NativeActivity，无 Java/Kotlin/Gradle），
+> 使用 Lean 4.39.0-nightly-2026-12-17 + 本地 \`C:\\apps\\mathlib4\` 预编译 olean，
+> 常驻 \`lean --server\` LSP，并新增悬停提示、补全、错误波浪线、1,865 条官方符号缩写与分类符号面板、
+> Lean/Mathlib 函数浏览器与 Noto 中文字体。**
+> 源码、构建与实测说明见 [rust-app/README.md](rust-app/README.md)；
+> 旧的 Java 编辑器在 [android-app/](android-app/) 仅作历史保留。
+>
+> 4.39 工具链与 oleans 不提交 Git（数 GB）；完整 APK 约 3.2 GB，本地构建方式见 rust-app/README.md。
+
 日期：2026-12-20
 
 在 Android 手机（aarch64，Android 15）上**原生**运行 Lean 4 + mathlib4 的工程记录：
@@ -12,10 +21,11 @@
 | --- | --- | --- |
 | Lean | **v4.38.0-rc2**，commit `f0762daa887268d43a6198ba4c4eed7f8e3ad59b` | Termux 原生 bionic 构建完成，编译验证通过 |
 | mathlib4 | `master`，commit `094c6c4dd69cbfc98c60cc6559c824c4b975888f`（2026-12-19） | olean 缓存加载验证通过，完整 `import Mathlib` 编译通过 |
-| Lean4 Android APK | v3.2，Lean 4.38.0-rc1 + mathlib4 `38b052b` | 源码在仓库；debug APK 已构建（约 3.19 GB），未上传；界面内验证未记录 |
+| Lean4 Android APK（旧 Java 版） | v3.2，Lean 4.38.0-rc1 + mathlib4 `38b052b` | 源码在 `android-app/`；历史版本，约 3.19 GB，未上传 |
+| **Lean4 Android App（Rust，当前）** | v5.0，Lean **4.39.0-nightly-2026-12-17**（`9afc056e`）+ 本地 mathlib4 oleans（9,247 模块） | 常驻 LSP / 增量编译 / hover / 补全 / 函数浏览器 / 符号输入；真机验证见 `rust-app/README.md` |
 
-说明：mathlib4 master 的 `lean-toolchain` 指定 `leanprover/lean4:v4.38.0-rc2`，所以 Lean 采用这个配套版本；
-当前最新的稳定版 Lean 4.37.1 与 mathlib4 master 不兼容。本仓库保留的是上述固定提交，以便复现。
+说明：Termux 侧 mathlib4 master 的 `lean-toolchain` 指定 `leanprover/lean4:v4.38.0-rc2`，所以 Termux 采用这个配套版本。
+当前 Rust App 使用本地 `C:\apps\lean`（4.39.0-nightly-2026-12-17）与 `C:\apps\mathlib4` 的匹配 oleans，见 [rust-app/README.md](rust-app/README.md)。
 
 ### 真机验证结果
 
@@ -82,12 +92,15 @@ prebuilt 安装包（约 3.6 GB）没有放进 Git 仓库，本机上位于：
 
 ## Lean4 Android APK
 
-`android-app/` 是一个 WebView 风格的轻量原生编辑器（Java，无 Gradle 依赖），
-预置工具链和 mathlib olean 到 `assets/`，在应用私有目录中运行 Lean。
-源码与功能、限制见 [docs/APK.md](docs/APK.md)。
-预编译 APK 约 3.19 GB（debug 签名），因超过 GitHub 文件限制未上传；本机路径 `/sdcard/Download/DSH-Go/lean4-android.apk`。
+- **当前版本**（`rust-app/`）：纯 Rust + NativeActivity，无 Java/Kotlin/Gradle/DEX；eframe/egui 界面，
+  常驻 `lean --server`（LSP），内置 4.39 工具链与本地 mathlib4 oleans。首次启动预热 mathlib4 约 1 分钟，
+  之后增量编译；保持前台/进程常驻可复用已预热的 LSP；ColorOS 回收后重开会重新预热。
+  详见 [rust-app/README.md](rust-app/README.md)。
+- **旧版**（`android-app/`，Java，无 Gradle）：WebView 风格的轻量原生编辑器，历史资料见 [docs/APK.md](docs/APK.md)。
+- 完整 APK 约 3.2 GB（debug 签名），超过 GitHub 文件限制，未上传；本机构建产物在
+  `lean4-mathlib4-android/rust-app/build/`。
 
-## 已知限制
+## 已知限制（Rust App 见 rust-app/README.md 的“已知限制”一节）
 
 - 完整 `import Mathlib` 内存占用很大：本机首次加载约 1 分 32 秒，期间系统可能回收后台应用；
   建议只按需 `import Mathlib.xxx`，或在显存/内存充足的设备上使用。

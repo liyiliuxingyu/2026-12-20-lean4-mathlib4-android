@@ -1,5 +1,9 @@
 # Lean4 Android APK（源码与构建说明）
 
+> **注意（2026-12-27）**：当前 App 是 `rust-app/` 下的纯 Rust NativeActivity 版本（Lean 4.39 nightly +
+> 本地 mathlib4 oleans，常驻 LSP、hover/补全/函数浏览器/符号输入/画中画保活），见 [rust-app/README.md](../rust-app/README.md)。
+> 本文档描述的是 `android-app/` 中保留的旧版 Java 编辑器（Lean 4.38.0-rc1），仅作历史资料。
+
 `android-app/` 是 Android 上直接运行 Lean 的轻量原生编辑器（应用名 **Lean4 Android**，包名
 `com.leanandroid.runner`，`versionName 3.2`）。它不依赖 WebView 或网络，内置 bionic 版 Lean 工具链与
 mathlib4 的 olean 资源。

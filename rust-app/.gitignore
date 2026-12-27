@@ -1,0 +1,9 @@
+/target/
+/build/
+/keystore/
+/jniLibs/
+/gen/
+*.apk
+
+# Generated function index (rebuild with scripts/build_decl_index.py)
+/assets/decls.tsv

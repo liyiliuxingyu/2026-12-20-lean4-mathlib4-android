@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.leanandroid.runner"
+    android:versionCode="6"
+    android:versionName="5.0-rust-4.39">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="28"/>
+    <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
+    <application
+        android:label="Lean4 Android"
+        android:hasCode="false"
+        android:debuggable="true"
+        android:allowNativeHeapPointerTagging="false"
+        android:extractNativeLibs="true"
+        android:theme="@style/AppTheme">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|uiMode|smallestScreenSize|density"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/AppTheme">
+            <meta-data android:name="android.app.lib_name" android:value="lean4_android"/>
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

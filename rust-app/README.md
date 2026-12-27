@@ -1,0 +1,126 @@
+# Lean Live — 纯 Rust NativeActivity App（Lean 4.39 nightly + 本地 mathlib4）
+
+`rust-app/` 是一个**没有 Java/Kotlin/Gradle/DEX** 的 Android 应用（`android:hasCode="false"`，入口为 `android.app.NativeActivity`）：
+界面用 eframe/egui（glow OpenGL），引擎是一个常驻的 `lean --server`（LSP）进程。
+它使用本机 `C:\apps\lean` 的 **Lean 4.39.0-nightly-2026-12-17**（commit `9afc056e...`）工具链与
+`C:\apps\mathlib4` 的预编译 olean（9,247 个模块 / 46,235 个产物，约 6.25 GB），整套资源打进一个约 3.2 GB 的安装包里离线运行。
+
+> 旧版 Java 编辑器在 `android-app/`，仅作历史保留；当前版本完全在 `rust-app/`。
+
+## 功能
+
+- **常驻 Lean LSP**：`lean --server` 只启动一次，mathlib4 预热一次；之后每次编辑用 `textDocument/didChange` 做增量编译（不再 didClose/didOpen 重载 Mathlib）。
+- **VS Code 式提示**：
+  - 悬停/点按函数名 → `textDocument/hover` 显示签名与文档（自动查询 + “提示”按钮/错误跳转）；
+  - 输入时自动弹出补全（`textDocument/completion`），支持 `Real.sin`、`Nat.add_comm` 等命名空间补全；
+  - 错误/警告在编辑器内红色/黄色下划线，并在“消息”卡片顶部给出可点按跳转的问题条；
+  - 轻量 Lean 语法高亮（关键字/注释/字符串/数字/`#` 命令）。
+- **完整符号输入**：
+  - 官方 VS Code Lean 4 unicode-input 表 **1,865 条** `\` 缩写（`\to`、`\forall`、`\R`、`\<=`、`\=>`…），空格/回车确认；也支持前缀自动替换（`\alp7` → `α7`）；
+  - 15 个中文分类、479 个符号的点按面板（常用/逻辑/箭头/关系/集合/数论/代数/分析/拓扑/范畴论/希腊字母/上下标/黑板体/括号/其他）；
+  - 输入 `\` 时弹出缩写候选项（egui CompletionPopup，可点选）。
+- **Lean / Mathlib 函数浏览器**：离线索引约 15 万条声明（名称、种类、模块、行号、签名、文档），可按名称/命名空间子串搜索，查看签名和文档，一键插入名称或 `#check`。
+- **字体**：JuliaMono（代码/数学）+ Noto Sans Math + Noto Sans SC（完整中文，OFL）；GB2312 6763 字与全部 UI/符号覆盖率 100%，不再出现乱码方框。`NotoSansSC-Regular.ttf` 由 Noto Sans SC 可变字体在 wght=400 实例化的 TrueType 版（10.6 MB，避免 ab_glyph 的 CFF 兼容风险）；同目录也保留字体组交付的 CFF OTF 与 1.85 MB 的 OFL 子集 `ui-cjk.ttf` 作为嵌入回退。
+- **画中画后台保活（实验代码，当前版本未启用）**：`src/pip.rs` 实现了纯 Rust JNI 自动进入画中画（需 Android 12+）；但本机 ColorOS 已有视频画中画时会冲突，且 JNI 调用在真机上导致过窗口异常，因此当前版本已关闭该功能并从清单移除 `supportsPictureInPicture`，App 以“保持前台 + 进程常驻”方式复用已预热的 LSP。
+- **其它**：编辑内容自动保存到 `files/last.lean`（若上次代码含 `import Mathlib`，重启后恢复）；约 1.1 秒防抖自动编译 + “运行”立即编译；示例/清空。
+
+## 启动预热与“每次都重新加载”问题
+
+打开 App 时默认代码是 `import Mathlib ...`，App 启动后立即在后台启动 `lean --server` 并预热；在真机上
+**完整 `import Mathlib` 冷启动约 54–60 秒**（rc1 4.38 实测 59.41 s、4.39 实测数据见文末验证记录），之后增量编译仅数秒。
+**只要 App 进程不被系统回收，Lean 服务与已加载的 mathlib4 一直常驻**，重新回到 App 不需要重新预热。
+
+为什么不能“秒开”？我们实测并阅读了 Lean 4.39 的增量快照（`--incr-header-save` / `--incr-load`）：
+
+1. **上游 bug**：[leanprover/lean4#17500](https://github.com/leanprover/lean4/issues/17500)（2026-12-25 报告，仍 open）。Lean 用模块名的哈希生成虚拟基址；`import Mathlib` 的 9,247 个模块 / 46,235 个产物里必然出现地址区间重叠。本地 mathlib4 静态扫描出 **1 对重叠**，正是 issue 里的同一对：
+   `Mathlib.Dynamics.Ergodic.MeasurePreserving`（`.olean.private`）与 `Mathlib.Tactic.Inclusion.Extension.IntervalDyadicReal.Series`（`.olean`）。快照加载时 `region_reader` 会因重叠直接报错（我们在 4.38 设备上复现过，并在 4.39 host 二进制上用最小例子复现；不重叠的对照例子可正常加载）。
+2. 即使上游修复该 bug，**4.39 的 `lean --server` 目前根本不转发 `--incr-load`**（`Shell.lean` 只把 incr 参数传给 frontend 模式；见 `artifacts/snapshot-research/REPORT.md`），所以快照无法加速常驻 LSP。
+3. 因此在当前版本，唯一可靠做法是**保持进程存活**：首次打开 App 等约 1 分钟（期间请保持前台）；之后不要划掉 App / 重启，回到 App 直接是“已就绪”；ColorOS 的 `o-kill(4008) kill-res` 会在切到其他应用后回收后台进程，一旦被回收，下次打开会重新预热一次。
+4. 画中画保活（`src/pip.rs`）是纯 Rust 能做到的尝试，但本机测试中与已有视频画中画冲突、JNI 曾触发窗口黑屏，因此**默认关闭**；若需要真正的后台常驻，标准方案是 Java/Kotlin 前台服务（与“纯 Rust、无 Java”约束冲突，未采用）。
+
+## 构建
+
+### 前置
+
+- Rust 1.100（`C:\apps\rust`）、`cargo-ndk` 4.x、Android NDK r30、build-tools 37.0、platform 37.2、JDK 21；
+- 本机工具链位于 `..\toolchain\android`；
+- 4.39 Android 工具链由 `.github/workflows/build-android-nightly-toolchain.yml` 在 GitHub Actions 交叉编译（NDK r30 + host Lean 4.39 nightly；含 libuv/OpenSSL/CaDiCaL、`free_sized` 补丁、`libc++_shared.so`）；
+- mathlib4 oleans 来自 `C:\apps\mathlib4\.lake\build\lib\lean`（5 种扩展：`.olean/.olean.private/.olean.server/.ir/.sig`）+ 7 个依赖包；
+- 字体 `NotoSansSC-Regular.otf`、`NotoSansMath-Regular.ttf`（OFL，许可证在 `assets/fonts/`）；
+- `decls.tsv`（约 15 万条）由 `scripts/build_decl_index.py` 从本地 `C:\apps\mathlib4` 与 `C:\apps\lean\src\lean` 源码生成（不 import Mathlib，4 GB 内存主机可跑）。
+
+### 命令
+
+```powershell
+# 1) （可选）重新生成函数索引（约 5 分钟）
+python scripts\build_decl_index.py --out assets\decls.tsv
+
+# 2) 编译 .so（release，thin LTO；2 核机器约 6–8 分钟）
+powershell -ExecutionPolicy Bypass -File scripts\build_local.ps1 -Task build
+
+# 3) 开发 shell 包（只含字体/TSV 小资源，复用手机上已释放的 toolchain/mathlib）
+powershell -ExecutionPolicy Bypass -File scripts\build_local.ps1 -Task dev-apk
+
+# 4) 完整 4.39 APK（需要先准备 assets-nightly: toolchain/ + mathlib/，或放到任意目录并用 -AssetsDir 指定）
+powershell -ExecutionPolicy Bypass -File scripts\build_local.ps1 -Task full-apk
+```
+
+手动等价命令：
+
+```powershell
+$env:RUSTUP_HOME='C:\apps\rust\rustup'; $env:CARGO_HOME='C:\apps\rust\cargo'; $env:PATH='C:\apps\rust\cargo\bin;'+$env:PATH
+$env:TMP='...\adb\artifacts\tmp'; $env:TEMP=$env:TMP; $env:TMPDIR=$env:TMP
+$env:ANDROID_NDK_HOME='...\adb\toolchain\android\ndk\android-ndk-r30'
+cargo ndk -t arm64-v8a -P 30 build --release
+python scripts\pack_apk.py --so target\aarch64-linux-android\release\liblean4_android.so `
+  --assets-dir ..\..\assets-nightly --overlay-dir assets --skip-verify `
+  --out build\lean4-android-4.39-rust.apk
+```
+
+`pack_apk.py` 只使用 aapt2 / zip / zipalign / apksigner（无 Gradle、无 javac、无 D8），把 Rust `.so` 与 assets 打入 APK，并生成 `assets/rust_assets.tsv` 供 NDK AAssetManager 释放资源。
+
+调试签名 keystore 不提交：
+
+```powershell
+keytool -genkeypair -keystore keystore\debug.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 `
+  -validity 10000 -storepass android -keypass android -dname 'CN=Android Debug,O=Android,C=US'
+```
+
+### 准备 assets-nightly（不提交 Git）
+
+```text
+assets-nightly/
+├── toolchain/     # 4.39 Android 工具链（bin/lean, lib/lean/*.so, lib/lean/*.olean, ...）
+└── mathlib/
+    ├── olean/     # C:\apps\mathlib4\.lake\build\lib\lean 下 5 种扩展
+    └── deps/<pkg>/  # LeanSearchClient, Qq, aesop, batteries, importGraph, plausible, proofwidgets
+```
+
+## 目录
+
+- `src/main`/`lib.rs`：egui 界面（编辑器、符号面板、悬停/补全、问题条、函数浏览器、字体安装、PiP 开关）；
+- `src/engine.rs`：常驻 `lean --server` LSP 客户端（initialize/initialized/didOpen/didChange、diagnostics、`$/lean/fileProgress`、hover、completion、自动重启）；
+- `src/extract.rs`：NDK AAssetManager 释放 toolchain/mathlib（4 线程、按文件大小续传）；
+- `src/library.rs`：离线声明索引加载/搜索；
+- `src/pip.rs`：raw JNI 画中画自动进入（实验代码，当前版本未启用）；
+- `assets/`：JuliaMono、Noto Sans SC/Math（OFL）、`ui-cjk.ttf`（OFL 子集回退）、`abbreviations.tsv`、`symbols.tsv`、`decls.tsv`、`UTC`；
+- `scripts/pack_apk.py`、`scripts/build_decl_index.py`、`scripts/build_local.ps1`；
+- `AndroidManifest.xml`、`res/values/styles.xml`、`Cargo.toml`。
+
+## 已知限制
+
+- 首次启动（或进程被回收后）必须重新预热 mathlib4（约 1 分钟）；快照方案受上游 #17500 与 #17500 之外的限制，见上。
+- 进程内常驻；若 ColorOS 杀掉进程，下次启动会重新预热。画中画保活当前版本未启用（见上）。
+- 补全项的 `detail` 文档在 Lean 中通过 `completionItem/resolve` 懒加载；本实现未调用 resolve，因此补全列表主要显示名称（签名/文档用悬停或函数浏览器查看）。
+- 函数索引由源码静态解析生成，签名/文档为尽力提取（可能有少量解析遗漏）；不是 Lean 环境 dump。
+- 未实现：go-to-definition、goal 面板（`$/lean/plainGoal`）、重命名、语义高亮等更深的 IDE 功能。
+- 首次安装需解压约 9.2 GB 数据到应用私有目录（真机约 18 秒，取决于存储）；APK 约 3.2 GB，安装较慢。
+- targetSdk 28 / minSdk 30；允许从应用数据目录执行 `lean`（Android 10+ 的 W^X 兼容）。
+
+## 证据与报告
+
+- `artifacts/snapshot-research/REPORT.md`：4.39 快照不可用与本地地址冲突证据；
+- `artifacts/lsp-probe/REPORT.md`：hover/completion/workspace-symbol 的原始 JSON 与行为；
+- `artifacts/decl-index/REPORT.md`：声明索引生成、覆盖率与限制；
+- `artifacts/symbols/REPORT.md`：官方缩写表、分类与触发语义；
+- `artifacts/fonts/REPORT.md`：字体来源、覆盖审计、许可证。

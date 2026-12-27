@@ -24,6 +24,14 @@
 - 函数索引构建与校验：`artifacts/decl-index/REPORT.md`、`validation.json`；`Real.sin_sq_add_cos_sq`、`Nat.add_comm`、`List.sum` 等验证通过。
 - 字体/符号审计：见上述报告。
 
+## 可复现资产与哈希
+
+- 4.39 工具链 artifact zip：719,886,494 B，sha256 `57e4bd2b4431e5220ce1d7b52a0f31a1c67be2481b888722fbb1e3e1812fb3a7`（Actions run 52095248925 / artifact 17971895246；zip 内 `lean4-rc2-android-toolchain.tar.zst`）。
+- `stage_assets.py --verify-only --out assets-nightly`：**通过**（toolchain 14,446 / 2.84 GB；mathlib/olean 44,100 / 6.25 GB；deps 2,135 / 0.29 GB；合计 60,682 文件 9.38 GB；`Init.olean` 与 `Mathlib.olean` 头均为 `4.39.0-nightly-2026-12-17` / `9afc056e2174...`）。
+- 运行时资产哈希表见 `rust-app/README.md`“从零复现”一节；`decls.tsv` sha256 `e735f9a3...`；`abbreviations.tsv` 1,865 行；`symbols.tsv` 479 行。
+- 最终 APK 内条目校验：60,698 项；`AndroidManifest.xml`、`resources.arsc`、`lib/arm64-v8a/liblean4_android.so`（9,918,584 B）、`assets/rust_assets.tsv`（60,682 行）、`assets/decls.tsv`（77,365,459 B）、Noto 字体、`assets/toolchain/bin/lean`、`assets/mathlib/olean/Mathlib.olean` 均存在且未压缩存储（声明/资源）或按设计压缩。
+- `dev-build15.apk` 独立签名校验：`apksigner verify` → `Verifies`（v3 方案 true；v1/v2 false）。
+
 ## 真机验证（此前版本，rc1 4.38 数据；已安装过 dev shell 包）
 
 - 旧 v3.2 完整包：`import Mathlib` 冷启动 64.1 s。

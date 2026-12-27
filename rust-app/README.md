@@ -96,6 +96,29 @@ assets-nightly/
     └── deps/<pkg>/  # LeanSearchClient, Qq, aesop, batteries, importGraph, plausible, proofwidgets
 ```
 
+## 从零复现（4.39 nightly + 本地 mathlib4）
+
+1. **工具链**：GitHub Actions run `52095248925` 的 artifact `lean4-rc2-android-toolchain`（artifact id `17971895246`，命名沿用 rc2，实际内容为 4.39）
+   - zip 719,886,494 B，sha256 `57e4bd2b4431e5220ce1d7b52a0f31a1c67be2481b888722fbb1e3e1812fb3a7`；zip 内是 `lean4-rc2-android-toolchain.tar.zst`，解压出 `bin/` + `lib/`（14,446 文件，2.84 GB）到 `artifacts/nightly-toolchain`。
+   - 工作流：`.github/workflows/build-android-nightly-toolchain.yml`（NDK r30 + host Lean 4.39 nightly；补丁 `0001`/`0002` + `free_sized` 兼容；交叉编译 libuv/OpenSSL/CaDiCaL）。
+2. **mathlib4 oleans**：`C:\apps\mathlib4`（`lean-toolchain` = `leanprover/lean4:nightly-2026-12-17`）。取 `.lake\build\lib\lean` 下 5 种后缀：`.olean`、`.olean.private`、`.olean.server`、`.ir`、`.sig`，以及 7 个依赖包（aesop、batteries、importGraph、LeanSearchClient、plausible、proofwidgets、Qq；`Cli` 无 olean，跳过）。共 44,100 + 2,135 个文件（6.25 + 0.29 GB）。
+3. **函数索引**：在 `rust-app` 目录运行 `python scripts\build_decl_index.py --out assets\decls.tsv`（约 5 分钟；产物 341,190 行 / 77,365,459 B，sha256 `e735f9a3db0a0424dc3963cff0b2447abbd7253d357c9ea7f8e7bcc7ff292e05`；未入 Git）。
+4. **暂存 assets-nightly**：`python scripts\stage_assets.py`（默认读取 `artifacts\nightly-toolchain`、`C:\apps\mathlib4`，硬链接到 `assets-nightly`；`--verify-only` 只校验，`--clean --copy` 全量复制重建）。脚本会校验 `Init.olean` 与 `Mathlib.olean` 头为 `4.39.0-nightly-2026-12-17` / `9afc056e21744a3cefba1dc459201b4f3e881c72` 以及 14,446 / 44,100 / 2,135 的文件数。
+5. **编译 + 打包**：见上面“命令”。最终 APK 的 sha256 与验证状态见“当前构建状态”与 `docs/rust-app-verification.md`。
+
+运行时小资源 sha256（均在 `rust-app/assets/`，打进 APK 的 `assets/` 根）：
+
+| 文件 | 字节 | sha256 |
+| --- | --- | --- |
+| NotoSansSC-Regular.ttf | 10,596,368 | e4720d51150739db13e8b4dc3d19eda6b7b2888d792d2450dc4ea1a99f03ac2e |
+| NotoSansMath-Regular.ttf | 1,015,396 | 3f495fe933c06786e4d5f6d86b8ee70b6753a68ee3b9d87528726de0f6e2c47d |
+| ui-cjk.ttf（OFL 子集，嵌入 .so 回退） | 1,855,756 | 9689157c97111b675464821cb78fb446e6ec85ed1b93d7f16100a3b144e57121 |
+| JuliaMono-Regular.ttf | 3,262,140 | e93e9eb1084100092412594339f026857b2b8874586718e5d5934319d9db4cd9 |
+| abbreviations.tsv | 67,857 | 1728c7c0e3f6ec2b8e71cfd94918d6169e3d621af404ab8c65e484b348309a9a |
+| symbols.tsv | 17,703 | a4bea59864f57d245da964453a75811725f5bcb044542feb877abe361e40eceb |
+| decls.tsv（生成，不入 Git） | 77,365,459 | e735f9a3db0a0424dc3963cff0b2447abbd7253d357c9ea7f8e7bcc7ff292e05 |
+| UTC（TZif，111 B） | 111 | fddce1e648a1732ac29afd9a16151b2973cdf082e7ec0c690f7e42be6b598b93 |
+
 ## 目录
 
 - `src/main`/`lib.rs`：egui 界面（编辑器、符号面板、悬停/补全、问题条、函数浏览器、字体安装、PiP 开关）；
@@ -104,7 +127,7 @@ assets-nightly/
 - `src/library.rs`：离线声明索引加载/搜索；
 - `src/pip.rs`：raw JNI 画中画自动进入（实验代码，当前版本未启用）；
 - `assets/`：JuliaMono、Noto Sans SC/Math（OFL）、`ui-cjk.ttf`（OFL 子集回退）、`abbreviations.tsv`、`symbols.tsv`、`decls.tsv`、`UTC`；
-- `scripts/pack_apk.py`、`scripts/build_decl_index.py`、`scripts/build_local.ps1`；
+- `scripts/pack_apk.py`、`scripts/build_decl_index.py`、`scripts/stage_assets.py`、`scripts/build_local.ps1`；
 - `AndroidManifest.xml`、`res/values/styles.xml`、`Cargo.toml`。
 
 ## 已知限制

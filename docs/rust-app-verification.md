@@ -64,10 +64,21 @@
 - 黑屏归因尚未定论，详见 `docs/rust-app-ui-audit.md` 与上面的“黑屏审计”一节（审计纠正：epaint 0.38 用 harfrust/skrifa/vello 而非 ab_glyph；TTF 切换不是已证实修复）。
 - **手机在 2026-12-27 21:03 左右 USB/ADB 断开**（`adb devices` 为空；重启 adb 服务、无线 5555 连接均失败），之后无法继续真机操作。
 
+## 兜底基础包（4.39 旧 UI，依赖合并修复）
+
+目的：新 UI 黑屏未定位期间，提供一个已知可渲染（`artifacts/old_01.png`）的 4.39 完整基础包。详见 `docs/rust-app-basic-fallback.md`。
+
+- **关键发现**：旧 build7 `.so` 的 `LEAN_PATH` 只含 `toolchain/lib/lean` 与 `mathlib/olean`，**不扫描 `mathlib/deps/*`**（字符串中 `aesop/batteries/importGraph/LeanSearchClient/plausible/proofwidgets` 计数为 0；`mathlib/deps` 不存在；对照旧 Java v3.2 `MainActivity.leanPath()` 与当前新引擎都包含 deps 目录）。
+- 主机复现（host Lean 4.39 nightly）：`LEAN_PATH=<hostLib>;<abs>/assets-nightly/mathlib/olean`（无 deps）时 `import Mathlib` 报 `unknown module prefix 'Batteries'`（exit 1）；把 7 个依赖包 olean 合并进 `mathlib/olean` 后 `import Batteries` + `import Aesop` + `#check Nat.add_comm` 通过（17.3 s，exit 0）。
+- 第一版基础包（2,964,561,681 B，sha256 `50f954e15af1dba5d49ab4295749d73d97e1ef58f60c468832bf5b7559c0d09e`）用标准 `assets-nightly` 布局，缺 deps → 不可用，已被覆盖。
+- `scripts/stage_assets.py` 新增 `--merge-deps`；`assets-basic-merged` 校验通过：toolchain 14,446 / 2.84 GB；`mathlib/olean` 46,235 / 6.55 GB（44,100 + 2,135 合并）；无 `mathlib/deps`。
+- 第二版（当前）：`rust-app/build/lean4-android-4.39-basic.apk`，2,964,528,412 B，sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`，耗时 751.5 s（`--sevenzip --skip-verify`，无 overlay；旧 UI 用系统字体/内置符号/内置 UTC）；60,686 条目；`mathlib/olean` 46,235、`mathlib/deps` 0；`rust_assets.tsv` 60,682 行；`testzip` 通过；`lib/arm64-v8a/liblean4_android.so` 8,016,752 B（build7，sha256 `ec3b04bb…`）；`apksigner verify --verbose --print-certs` → **Verifies**（v3 true；v1/v2 false；signer cert SHA-256 `869095c1…`）。
+- 尚未真机验证。安装前必须先 `adb uninstall com.leanandroid.runner`（旧 `rc1-v6` 标记会跳过 4.39 资源）；旧 UI 有少量豆腐块、无 hover/补全/函数库/新字体。
 ## 待完成
 
 - **最终完整 APK 已构建（2026-12-27 14:11 UTC）**：`rust-app/build/lean4-android-4.39-rust.apk`，2.999 GB（2,998,739,977 B），sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`，elapsed=2551.2 s；versionName 5.0-rust-4.39 / versionCode 6；清单无 `supportsPictureInPicture`/`resizeableActivity`；TTF 中文字体；decls v4；`--skip-verify`（只做了 zipalign + apksigner sign）；随后独立运行 `apksigner verify --verbose --print-certs`：**Verifies**（v3 方案 true；v1/v2 false；V3.0 Signer CN=Android Debug，cert SHA-256 `869095c12555374abe7e8ad2d9c371340404e1fc7cdddede4225be6dd3d6459d`）。
 - 待完成（需手机重新连接）：
+  - 兜底基础包已就绪（`lean4-android-4.39-basic.apk`，sha256 `a387bdc6…`）：若新 UI 无法快速修复，先卸载旧版 → 安装基础包 → 验证 4.39 预热（约 55–70 s）与 `#check`/`ring` 输出。
   1. 用 build16 dev 包验证黑屏原因（`dev-build16-full/otf/ttfsub.apk`，以及 build13 的 `dev-nopip`/`dev-ttf`/`dev-none`/`dev-mini`/`dev-empty` 在 `rust-app/build/`）；按 `docs/rust-app-ui-audit.md` 的 T1–T7 矩阵，先看 `files/ui.log` 的最后阶段与是否出现 `ui: frame 2`/`frame 1 done`；再试 `no_popup`/`no_layouter`/`small_fonts`/`safe_ui`。
   2. 卸载旧版后安装最终 4.39 完整 APK，验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
   3. 更新本文件与 README 的实测数字。

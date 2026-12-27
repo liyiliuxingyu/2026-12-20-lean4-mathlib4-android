@@ -96,7 +96,22 @@ python .\...\device_test.py --apk .\...\build\lean4-android-4.39-rust.apk --unin
 
 ## 3. 兜底包
 
-`build/lean4-android-4.39-basic.apk`：build7 简单 UI（已知可渲染）+ 4.39 工具链/oleans；若新 UI 暂时无法修复，可先卸载后安装它验证 4.39 预热/编译，但无 hover/补全/函数库/新字体/符号输入。
+`build/lean4-android-4.39-basic.apk`（2,964,528,412 B，sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`）：build7 简单 UI（已知可渲染）+ 4.39 工具链/mathlib4。
+
+- **为什么是“合并布局”**：build7 的 `LEAN_PATH` 只含 `toolchain/lib/lean` 与 `mathlib/olean`，不扫描 `mathlib/deps`；因此兜底包把 7 个依赖包 olean 合并进 `mathlib/olean`（46,235 项），不含 `mathlib/deps`。第一版基础包（sha256 `50f954e1…`）因缺 deps 不可用，已被当前包覆盖。
+- 旧 UI 限制：少量中文豆腐块（`artifacts/old_01.png`）、无 hover/补全/函数库/新字体/完整符号面板；仅用于验证 4.39 预热与编译。
+- 安装（**必须全新安装**，旧 `rc1-v6` 标记会跳过 4.39 资源释放）：
+
+```powershell
+adb uninstall com.leanandroid.runner
+adb install -r -d .\build\lean4-android-4.39-basic.apk
+adb shell am start -n com.leanandroid.runner/android.app.NativeActivity
+Start-Sleep -Seconds 75
+adb shell run-as com.leanandroid.runner cat files/lean.log   # 期望 LSP initialized → 约 55–70 s 后 LSP compile done errs=0 ... ok=true
+adb exec-out screencap -p > ..\..\artifacts\basic_after.png
+```
+
+- 旧 build7 无 `files/ui.log`；启动后应直接看到旧 UI（含少量豆腐块），状态由“正在加载 mathlib4…”变为“mathlib4 已就绪”，`lean.log` 出现 `LSP compile done errs=0 ...`。若 `import Mathlib` 仍报缺模块，优先检查 `mathlib/olean/Aesop.olean` 是否存在及 `files/lean.log` 具体报错。
 
 ## 4. 结果记录
 

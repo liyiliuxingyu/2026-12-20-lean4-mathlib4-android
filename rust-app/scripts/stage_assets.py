@@ -13,6 +13,12 @@ Usage:
     python scripts/stage_assets.py                      # hardlink/update assets-nightly in place
     python scripts/stage_assets.py --clean --copy       # rebuild from scratch as real copies
 
+Fallback (old-UI) variant: build7-era engines only put `toolchain/lib/lean` and
+`mathlib/olean` on LEAN_PATH (no `mathlib/deps/*` entries). Pass `--merge-deps`
+to merge every dependency package's oleans into `mathlib/olean` and omit
+`mathlib/deps`; the resulting tree works for both the old and the current engine,
+and is used for the 4.39 fallback APK (`lean4-android-4.39-basic.apk`).
+
 Sources:
     --toolchain-dir  default: <adb>/artifacts/nightly-toolchain (extract of the Actions artifact)
     --mathlib-root   default: C:/apps/mathlib4
@@ -33,6 +39,7 @@ OLEAN_SUFFIXES = ('.olean', '.olean.private', '.olean.server', '.ir', '.sig')
 EXPECT_LEAN = '4.39.0-nightly-2026-12-17'
 EXPECT_COMMIT = '9afc056e21744a3cefba1dc459201b4f3e881c72'
 EXPECT_COUNTS = {'toolchain': 14446, 'olean': 44100, 'deps': 2135}
+MERGED_OLEAN_COUNT = EXPECT_COUNTS['olean'] + EXPECT_COUNTS['deps']
 SKIP_PACKAGES = {'Cli'}  # Lake-only tool; has no .lake/build/lib/lean
 
 
@@ -89,18 +96,28 @@ def check_header(path: Path, label: str) -> bool:
     return ok
 
 
-def verify(out: Path, allow_extra: bool = False) -> bool:
+def verify(out: Path, allow_extra: bool = False, merge_deps: bool = False) -> bool:
     ok = True
     t0 = time.time()
-    for label, sub, expect in [
+    if merge_deps:
+        expected = [
+            ('toolchain', 'toolchain', EXPECT_COUNTS['toolchain']),
+            ('mathlib/olean (merged deps)', 'mathlib/olean', MERGED_OLEAN_COUNT),
+        ]
+    else:
+        expected = [
         ('toolchain', 'toolchain', EXPECT_COUNTS['toolchain']),
         ('mathlib/olean', 'mathlib/olean', EXPECT_COUNTS['olean']),
         ('mathlib/deps', 'mathlib/deps', EXPECT_COUNTS['deps']),
-    ]:
+        ]
+    for label, sub, expect in expected:
         n, b = count_files(out / sub)
         good = (n == expect) or (allow_extra and n >= expect)
         print(f'{label}: {n} files, {b/1e9:.2f} GB' + ('' if good else f'  (expected {expect})'))
         ok = ok and good
+    if merge_deps and (out / 'mathlib/deps').exists():
+        print('ERROR: mathlib/deps should be absent in merged mode')
+        ok = False
     ok = check_header(out / 'toolchain/lib/lean/Init.olean', 'Init.olean') and ok
     ok = check_header(out / 'mathlib/olean/Mathlib.olean', 'Mathlib.olean') and ok
     for p, label in [
@@ -147,11 +164,13 @@ def main() -> int:
     ap.add_argument('--clean', action='store_true', help='delete --out before staging')
     ap.add_argument('--verify-only', action='store_true')
     ap.add_argument('--allow-extra', action='store_true', help='do not fail when counts exceed expected')
+    ap.add_argument('--merge-deps', action='store_true',
+                    help='merge dependency oleans into mathlib/olean and omit mathlib/deps (old-UI fallback)')
     args = ap.parse_args()
 
     out = Path(args.out).resolve()
     if args.verify_only:
-        return 0 if verify(out, args.allow_extra) else 1
+        return 0 if verify(out, args.allow_extra, args.merge_deps) else 1
 
     tc = Path(args.toolchain_dir).resolve()
     ml = Path(args.mathlib_root).resolve()
@@ -161,7 +180,8 @@ def main() -> int:
     if args.clean and out.exists():
         shutil.rmtree(out, onerror=lambda f, p, e: (os.chmod(p, 0o666), f(p)))
     t0 = time.time()
-    (out / 'mathlib' / 'deps').mkdir(parents=True, exist_ok=True)
+    if not args.merge_deps:
+        (out / 'mathlib' / 'deps').mkdir(parents=True, exist_ok=True)
 
     print(f'toolchain: {tc} -> {out / "toolchain"}')
     ts = stage_toolchain(tc, out, args.copy)
@@ -180,13 +200,14 @@ def main() -> int:
         if not lib.is_dir() or not any(iter_olean(lib)):
             continue
         before = total['files']
-        stage_tree(lib, out / 'mathlib' / 'deps' / pkg.name, args.copy, total)
-        print(f'  dep {pkg.name}: {total["files"] - before} files')
+        dst = out / 'mathlib' / 'olean' if args.merge_deps else out / 'mathlib' / 'deps' / pkg.name
+        stage_tree(lib, dst, args.copy, total)
+        print(f'  dep {pkg.name}: {total["files"] - before} files' + (' (merged)' if args.merge_deps else ''))
 
     (out / 'mathlib' / 'COMMIT.txt').write_text(
         f'source: {ml}\nlean: {EXPECT_LEAN} commit {EXPECT_COMMIT}\n', encoding='utf-8')
     print(f'staged {ts["files"] + total["files"]} files in {time.time()-t0:.1f}s')
-    return 0 if verify(out, args.allow_extra) else 1
+    return 0 if verify(out, args.allow_extra, args.merge_deps) else 1
 
 
 if __name__ == '__main__':

@@ -106,6 +106,11 @@ assets-nightly/
 4. **暂存 assets-nightly**：`python scripts\stage_assets.py`（默认读取 `artifacts\nightly-toolchain`、`C:\apps\mathlib4`，硬链接到 `assets-nightly`；`--verify-only` 只校验，`--clean --copy` 全量复制重建）。脚本会校验 `Init.olean` 与 `Mathlib.olean` 头为 `4.39.0-nightly-2026-12-17` / `9afc056e21744a3cefba1dc459201b4f3e881c72` 以及 14,446 / 44,100 / 2,135 的文件数。
 5. **编译 + 打包**：见上面“命令”。最终 APK 的 sha256 与验证状态见“当前构建状态”与 `docs/rust-app-verification.md`。
 
+6. **兜底基础包（旧 UI，可选）**：旧 build7 的 `LEAN_PATH` 只含 `toolchain/lib/lean` 与 `mathlib/olean`（不扫描 `mathlib/deps`），所以兜底包要把依赖 olean 合并进 `mathlib/olean`：
+   - `python scripts\stage_assets.py --merge-deps --out ..\..\assets-basic-merged`（硬链接生成 toolchain 14,446 + `mathlib/olean` 46,235 + `COMMIT.txt`；不生成 `mathlib/deps`）；
+   - `python scripts\pack_apk.py --so <build7 so> --assets-dir ..\..\assets-basic-merged --sevenzip --skip-verify --work build\apk-pack-basic2 --out build\lean4-android-4.39-basic.apk`；
+   - build7 `.so` 8,016,752 B，sha256 `ec3b04bb9d68b288e238cefc2fe76faa67e44135c5b426922a11b908edc67689`，从 `build/dev-lsp.apk`（sha256 `6a74bdc56ae6ee134fdc37c1ecc76bb2533b99678e620cd99a9e06826477c78d`）提取；其源码早于当前仓库，未入库。标准 `assets-nightly` 布局仅供新 UI 引擎使用；详见 `docs/rust-app-basic-fallback.md`。
+
 运行时小资源 sha256（均在 `rust-app/assets/`，打进 APK 的 `assets/` 根）：
 
 | 文件 | 字节 | sha256 |
@@ -138,6 +143,7 @@ assets-nightly/
 - 函数索引由源码静态解析生成，签名/文档为尽力提取（可能有少量解析遗漏）；不是 Lean 环境 dump。
 - 未实现：go-to-definition、goal 面板（`$/lean/plainGoal`）、重命名、语义高亮等更深的 IDE 功能。
 - 首次安装需解压约 9.2 GB 数据到应用私有目录（真机约 18 秒，取决于存储）；APK 约 3.2 GB，安装较慢。
+- 兜底基础包使用旧 build7 UI：无 hover/补全/函数库/新字体，少量中文为豆腐块；仅用于在新 UI 修复前验证 4.39 加载/编译。
 - targetSdk 28 / minSdk 30；允许从应用数据目录执行 `lean`（Android 10+ 的 W^X 兼容）。
 
 ## 证据与报告
@@ -158,6 +164,7 @@ assets-nightly/
   - [dev-build16-otf.apk](build/dev-build16-otf.apk)：35.8 MB，sha256 `8fbdf129d376c127e9eebe8ddd9a534530964e94d984a583c58eeefb464da384`（CFF OTF 全量 8.3 MB，用于字体 A/B）
   - [dev-build16-ttfsub.apk](build/dev-build16-ttfsub.apk)：37.3 MB，sha256 `8a7583e6eb600ebe83774a33bce9574e346c5fddf7d73dc4d2b13f53ba636ab4`（TrueType 子集 2.37 MB，与 ui-cjk 相同 7,954 个码点）
   - 运行时开关：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup`、`no_layouter` 或 `small_fonts`（跳过运行时 Noto 大字体、只用嵌入子集），再启动即可二分定位黑屏；日志写入 `files/ui.log`（含选中字体资产、逐阶段、`ui: frame N done`）。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
+- 兜底基础包（旧 UI）：`rust-app/build/lean4-android-4.39-basic.apk`，**2.965 GB**（2,964,528,412 B），sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`；= build7 旧 UI `.so`（8,016,752 B）+ 4.39 toolchain/mathlib4；**7 个依赖包 olean 已合并进 `mathlib/olean`（46,235 项）、无 `mathlib/deps`**（build7 不扫描 deps；第一版 `50f954e1…` 因缺 deps 不可用，已被覆盖）；60,686 条目；`apksigner verify` → Verifies（v3）；旧 UI 有少量豆腐块、无 hover/补全/函数库/新字体；需先卸载旧版再安装；**尚未真机验证**。详见 `docs/rust-app-basic-fallback.md`。
 - **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
 - **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
 - 详见 `docs/rust-app-verification.md`；真机操作步骤与日志判读见 `docs/rust-app-device-runbook.md`。

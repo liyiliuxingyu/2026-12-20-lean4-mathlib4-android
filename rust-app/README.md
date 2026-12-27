@@ -153,7 +153,11 @@ assets-nightly/
 - 最终完整 APK：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**，sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`（versionName 5.0-rust-4.39 / versionCode 6；无 PiP 清单属性；TTF 中文字体；decls v4）。
 - 构建耗时：7-Zip + zipalign + apksigner 共 2551 s（约 42.5 min，本机 2 核）。
 - 代码：最终 APK 使用 build14 的 `liblean4_android.so` 9,918,584 B（含首次两帧 UI 阶段日志到 `files/ui.log`）。
-- 诊断包：[dev-build15.apk](build/dev-build15.apk)（42 MB，build15，sha256 `41ca9e1c3045310d8e92c74dc14070400a96b3d94887f17768ff187fb4f28e05`），新增**无需重编的运行时安全开关**：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup`、`no_layouter` 或 `small_fonts`（跳过运行时 Noto 大字体、只用嵌入子集），再启动即可二分定位黑屏；启动日志写入 `files/ui.log`（build16 还会记录选中的字体资产与 `ui: frame N done`）。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
+- 诊断包（build16，均带 no-PiP 清单 + 阶段/字体/frame done 日志 + 安全开关；最终 APK 仍是 build14）：
+  - [dev-build16-full.apk](build/dev-build16-full.apk)：42.2 MB，sha256 `5014ea33c99bf08451002dc9d776487997dc1431813be530627494b607638200`（TTF 全量 10.6 MB）
+  - [dev-build16-otf.apk](build/dev-build16-otf.apk)：35.8 MB，sha256 `8fbdf129d376c127e9eebe8ddd9a534530964e94d984a583c58eeefb464da384`（CFF OTF 全量 8.3 MB，用于字体 A/B）
+  - [dev-build16-ttfsub.apk](build/dev-build16-ttfsub.apk)：37.3 MB，sha256 `8a7583e6eb600ebe83774a33bce9574e346c5fddf7d73dc4d2b13f53ba636ab4`（TrueType 子集 2.37 MB，与 ui-cjk 相同 7,954 个码点）
+  - 运行时开关：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup`、`no_layouter` 或 `small_fonts`（跳过运行时 Noto 大字体、只用嵌入子集），再启动即可二分定位黑屏；日志写入 `files/ui.log`（含选中字体资产、逐阶段、`ui: frame N done`）。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
 - **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
 - **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
 - 详见 `docs/rust-app-verification.md`。

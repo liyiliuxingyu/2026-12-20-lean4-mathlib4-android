@@ -49,22 +49,26 @@
 - build7（force Run 改为 didChange）：已构建；因手机被切走/ColorOS 回收，未完成整轮真机计时。
 - 旧 v3.2 与 build6/7 的截图：`artifacts/lsp_04.png`、`artifacts/lsp_05.png`、`artifacts/rust_06.png`。
 
-## 新功能版本（build10–build14）真机情况
+## 新功能版本（build10–build16）真机情况
 
 - build10（PiP JNI 首次上机）：启动后 0.6 s 原生崩溃 SIGBUS，pc=0x1；定位为 `JavaVM*` 少解引用一层，已修。
-- build13（移除 PiP 运行时调用、加入 UI 阶段日志、TTF 偏好）：
+- build11/12（PiP JNI 修复版）：仍带 PiP 清单属性与 OTF/CompletionPopup/decls 加载；上机时窗口黑屏（`artifacts/feat_02/03.png` 时间约 20:49/20:50），但尚未完成 PiP 调用排障。
+- build13（**仅**移除 PiP 运行时调用；Manifest 仍有 `supportsPictureInPicture=true`/`resizeableActivity=true`；CFF OTF 字体；无 TTF 偏好；**无阶段日志**，只记录 `first frame: ui() running`）：
   - 进程不崩溃；`files/ui.log` 记录 `android_main → new: fonts/symbols/library → first frame: ui() running`，Lean 后台正常完成预热（rc1 数据 54.80 s）。
   - 但窗口显示全黑（`screencap` 只有黑色 + 系统视频画中画 + 电池；`dumpsys` 显示任务全屏、窗口 HAS_DRAWN、topResumedActivity 为本 App、`pictureInPictureMode=false`）。
   - 同一时刻旧 build7 APK 在相同手机状态下渲染正常（`artifacts/old_01.png`）。
   - 怀疑因素：Manifest 的 `supportsPictureInPicture`/`resizeableActivity`、CFF OTF 字体、`decls.tsv` 后台加载、或新 UI（CompletionPopup/自定义 layouter）。
-- build14（移除 Manifest PiP 属性 + TTF 字体偏好 + UI 阶段日志）：已构建；等待手机重新连接后测试/最终安装。
+- build14（移除 Manifest 两个 PiP/缩放属性 + 运行时 TTF 优先 + 逐阶段日志，仍无安全开关）：最终 APK 用的 .so；尚未真机验证。审计核对：dev-nopip 与 build13 仅 Manifest 不同；dev-ttf 与 dev-nopip 仅中文字体字节不同。
+- build15（dev-build15.apk，42 MB）：加运行时开关 `safe_ui`/`no_popup`/`no_layouter`；未真机验证。
+- build16（dev-build16-*.apk）：在 build15 基础上加 `small_fonts`、选中字体资产日志、`ui: frame N done`；并打出 3 个字体变体用于 A/B：`dev-build16-full.apk`（TTF 10.6MB，sha256 5014ea33…）、`dev-build16-otf.apk`（CFF OTF 8.3MB，sha256 8fbdf129…）、`dev-build16-ttfsub.apk`（TrueType 子集 2.37MB，sha256 8a7583e6…）；均未真机验证。
+- 黑屏归因尚未定论，详见 `docs/rust-app-ui-audit.md` 与上面的“黑屏审计”一节（审计纠正：epaint 0.38 用 harfrust/skrifa/vello 而非 ab_glyph；TTF 切换不是已证实修复）。
 - **手机在 2026-12-27 21:03 左右 USB/ADB 断开**（`adb devices` 为空；重启 adb 服务、无线 5555 连接均失败），之后无法继续真机操作。
 
 ## 待完成
 
 - **最终完整 APK 已构建（2026-12-27 14:11 UTC）**：`rust-app/build/lean4-android-4.39-rust.apk`，2.999 GB（2,998,739,977 B），sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`，elapsed=2551.2 s；versionName 5.0-rust-4.39 / versionCode 6；清单无 `supportsPictureInPicture`/`resizeableActivity`；TTF 中文字体；decls v4；`--skip-verify`（只做了 zipalign + apksigner sign）；随后独立运行 `apksigner verify --verbose --print-certs`：**Verifies**（v3 方案 true；v1/v2 false；V3.0 Signer CN=Android Debug，cert SHA-256 `869095c12555374abe7e8ad2d9c371340404e1fc7cdddede4225be6dd3d6459d`）。
 - 待完成（需手机重新连接）：
-  1. 用 build14 dev 包验证黑屏原因（已有变体：`dev-nopip.apk`、`dev-ttf.apk`、`dev-none.apk`、`dev-mini.apk`、`dev-empty.apk`、`dev-build14.apk`，均在 `rust-app/build/`）；若仍黑屏，根据 `files/ui.log` 阶段定位并修复。
+  1. 用 build16 dev 包验证黑屏原因（`dev-build16-full/otf/ttfsub.apk`，以及 build13 的 `dev-nopip`/`dev-ttf`/`dev-none`/`dev-mini`/`dev-empty` 在 `rust-app/build/`）；按 `docs/rust-app-ui-audit.md` 的 T1–T7 矩阵，先看 `files/ui.log` 的最后阶段与是否出现 `ui: frame 2`/`frame 1 done`；再试 `no_popup`/`no_layouter`/`small_fonts`/`safe_ui`。
   2. 卸载旧版后安装最终 4.39 完整 APK，验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
   3. 更新本文件与 README 的实测数字。
 - 代码与文档已推送到 GitHub `main`（commit `eabd36b`，父提交 `683463b`）；本文件后续更新会再提交。

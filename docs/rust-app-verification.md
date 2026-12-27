@@ -26,7 +26,7 @@
 
 ## 黑屏审计（ui-audit，静态分析，无手机）
 
-完整报告：[rust-app-ui-audit.md](rust-app-ui-audit.md)。结论：**未发现确定的死锁/死循环/panic 路径**；按可能性排序：
+真机操作手册：[rust-app-device-runbook.md](rust-app-device-runbook.md)；完整报告：[rust-app-ui-audit.md](rust-app-ui-audit.md)。结论：**未发现确定的死锁/死循环/panic 路径**；按可能性排序：
 1. 首个 `ui()` 帧在编辑器文本栈（自定义 layouter / CompletionPopup / 首次字体 face 初始化）中卡住或极慢（~30–35%）；
 2. 首次 CJK 字体 face 初始化 / 新 epaint 文本栈异常（~20–25%）。**事实纠正：epaint 0.38 在 Android 用 harfrust + skrifa + vello（不是 ab_glyph）**，所以此前“ab_glyph CFF 风险”的说法不成立；build14 的 TTF 切换不是已证实修复，且 TTF 全量 glyph 扫描可能更慢；
 3. Manifest 的 `supportsPictureInPicture` / `resizeableActivity` 与 ColorOS 视频画中画窗口合成异常（~20–25%）。三张黑屏截图共同点：状态栏只剩绿色电池（时间/信号不可见），与“黑色应用窗口盖住状态栏”一致；build7 无 PiP 属性且正常；build11/12/13 带 PiP 属性且黑屏（build11/12 同时有崩溃）。build14 移除 PiP 属性是**有证据支持**的方向（`dev-nopip.apk` 与 build13 仅 manifest 不同）。

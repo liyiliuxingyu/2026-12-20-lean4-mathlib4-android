@@ -160,4 +160,4 @@ assets-nightly/
   - 运行时开关：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup`、`no_layouter` 或 `small_fonts`（跳过运行时 Noto 大字体、只用嵌入子集），再启动即可二分定位黑屏；日志写入 `files/ui.log`（含选中字体资产、逐阶段、`ui: frame N done`）。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
 - **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
 - **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
-- 详见 `docs/rust-app-verification.md`。
+- 详见 `docs/rust-app-verification.md`；真机操作步骤与日志判读见 `docs/rust-app-device-runbook.md`。

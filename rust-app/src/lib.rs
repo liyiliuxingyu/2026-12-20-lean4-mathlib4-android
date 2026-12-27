@@ -130,6 +130,8 @@ struct LeanApp {
     pip_msg: Option<String>,
     first_frame: bool,
     frame_no: u64,
+    no_popup: bool,
+    no_layouter: bool,
     search_query: String,
     search_results: Vec<usize>,
     selected_decl: Option<usize>,
@@ -147,6 +149,14 @@ impl LeanApp {
         let abbrevs = Arc::new(symbols.abbrevs.clone());
         let library = library::spawn_loader(assets.clone());
         ui_log(&data_dir, "new: library loader spawned");
+        // Diagnostic switches (files/safe_ui, files/no_popup, files/no_layouter).
+        // They let us bisect a startup hang on-device without rebuilding.
+        let safe_ui = data_dir.join("safe_ui").exists();
+        let no_layouter = safe_ui || data_dir.join("no_layouter").exists();
+        let no_popup = safe_ui || data_dir.join("no_popup").exists();
+        if safe_ui || no_layouter || no_popup {
+            ui_log(&data_dir, &format!("new: diagnostic mode safe_ui={safe_ui} no_layouter={no_layouter} no_popup={no_popup}"));
+        }
         let saved = std::fs::read_to_string(data_dir.join("last.lean")).ok();
         let initial = LAST_CODE.lock().ok().and_then(|g| g.clone())
             .or_else(|| saved.filter(|s| s.contains("import Mathlib")))
@@ -183,6 +193,8 @@ impl LeanApp {
             pip_msg: None,
             first_frame: true,
             frame_no: 0,
+            no_popup,
+            no_layouter,
             search_query: String::new(),
             search_results: Vec::new(),
             selected_decl: None,
@@ -769,26 +781,45 @@ impl LeanApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             if trace { ui_log(&self.data_dir, "editor: before textedit"); }
-                            let output = egui::CompletionPopup::new(self.editor_id)
-                                .word_boundary(is_word_boundary)
-                                .max_height(220.0)
-                                .show(
-                                    ui,
-                                    egui::TextEdit::multiline(&mut self.code)
-                                        .id(self.editor_id)
-                                        .font(TextStyle::Monospace)
-                                        .text_color(TEXT)
-                                        .desired_width(f32::INFINITY)
-                                        .desired_rows(10)
-                                        .layouter(&mut layouter),
-                                    |q| build_suggestions(q, &abbrevs, comp_snapshot.as_ref()),
-                                );
+                            let no_popup = self.no_popup;
+                            let no_layouter = self.no_layouter;
+                            let mut cursor_range: Option<egui::text::CCursorRange> = None;
+                            let mut clicked = false;
+                            let mut gained = false;
+                            if no_popup {
+                                let mut te = egui::TextEdit::multiline(&mut self.code)
+                                    .id(self.editor_id)
+                                    .font(TextStyle::Monospace)
+                                    .text_color(TEXT)
+                                    .desired_width(f32::INFINITY)
+                                    .desired_rows(10);
+                                if !no_layouter { te = te.layouter(&mut layouter); }
+                                let out = te.show(ui);
+                                cursor_range = out.cursor_range;
+                                clicked = out.response.clicked();
+                                gained = out.response.gained_focus();
+                            } else {
+                                let mut te = egui::TextEdit::multiline(&mut self.code)
+                                    .id(self.editor_id)
+                                    .font(TextStyle::Monospace)
+                                    .text_color(TEXT)
+                                    .desired_width(f32::INFINITY)
+                                    .desired_rows(10);
+                                if !no_layouter { te = te.layouter(&mut layouter); }
+                                let output = egui::CompletionPopup::new(self.editor_id)
+                                    .word_boundary(is_word_boundary)
+                                    .max_height(220.0)
+                                    .show(ui, te, |q| build_suggestions(q, &abbrevs, comp_snapshot.as_ref()));
+                                cursor_range = output.text_edit.cursor_range;
+                                clicked = output.text_edit.response.clicked();
+                                gained = output.text_edit.response.gained_focus();
+                            }
                             if trace { ui_log(&self.data_dir, "editor: after textedit"); }
-                            if let Some(cr) = output.text_edit.cursor_range {
+                            if let Some(cr) = cursor_range {
                                 self.cursor = Some(cr);
                                 new_cursor = Some(cr.primary.index.0);
                             }
-                            if output.text_edit.response.clicked() || output.text_edit.response.gained_focus() {
+                            if clicked || gained {
                                 editor_clicked = true;
                             }
                         });

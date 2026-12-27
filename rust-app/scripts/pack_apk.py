@@ -67,6 +67,17 @@ def add_assets_tree(unsigned: Path, cwd: Path, sevenzip: Path, zip_exe: Path, us
     else:
         run([zip_exe, '-q', '-1', '-r', unsigned, 'assets'], cwd=cwd)
 
+def _force_rmtree(path: Path):
+    """Remove a previous work dir even if hardlinked assets are read-only."""
+    import stat
+    def onerror(func, p, exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except Exception:
+            raise
+    shutil.rmtree(path, onerror=onerror)
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--so', required=True)
@@ -107,7 +118,7 @@ def main():
     if not Path(args.keystore).exists(): raise SystemExit('missing keystore: ' + args.keystore)
 
     t0 = time.time()
-    if work.exists(): shutil.rmtree(work)
+    if work.exists(): _force_rmtree(work)
     (work / 'link').mkdir(parents=True)
     (work / 'lib' / 'arm64-v8a').mkdir(parents=True)
     shutil.copy2(so, work / 'lib' / 'arm64-v8a' / 'liblean4_android.so')

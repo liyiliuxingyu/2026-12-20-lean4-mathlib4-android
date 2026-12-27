@@ -50,3 +50,13 @@
   2. 卸载旧版后安装最终 4.39 完整 APK，验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
   3. 更新本文件与 README 的实测数字。
 - 代码与文档已推送到 GitHub `main`（commit `eabd36b`，父提交 `683463b`）；本文件后续更新会再提交。
+
+## 诊断开关（build15，仅 dev 包，未替换最终 APK）
+
+build15 在应用私有目录 `files/` 下检查以下标记文件（进程启动时生效，可在不重编的情况下二分定位黑屏）：
+
+- `safe_ui`：禁用自定义 TextEdit layouter 与 CompletionPopup（保留 hover、函数库、符号面板、空格自动替换缩写）；
+- `no_popup`：只禁用补全弹窗；
+- `no_layouter`：只改用 egui 默认 TextEdit layouter（放弃语法高亮/波浪线，其余保留）。
+
+启动时 `files/ui.log` 会记录 `diagnostic mode ...` 与每阶段日志。手机接回后：先安装 `dev-build15.apk`（保留数据）直接观察；若黑屏，`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`（或 no_popup / no_layouter）后强制停止再启动，并读取 `files/ui.log`。

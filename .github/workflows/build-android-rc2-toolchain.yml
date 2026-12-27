@@ -42,6 +42,22 @@ jobs:
           git clone --depth 1 --branch openssl-3.5.0 https://github.com/openssl/openssl $BUILD/openssl
           git -C $BUILD/lean4 apply "$GITHUB_WORKSPACE/build/patches/0001-runtime-object-mte.patch"
           git -C $BUILD/lean4 apply "$GITHUB_WORKSPACE/build/patches/0002-stdlib-make-cc-and-links.patch"
+      - name: Patch Android <37 free_sized unavailable in runtime
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path(os.environ['BUILD']) / 'lean4'
+          for rel, old, new in [
+              ('src/include/lean/lean.h', 'free_sized(ptr, *ptr + sizeof(size_t));', 'free(ptr);'),
+              ('src/runtime/object.cpp', 'free_sized(o, sz);', 'free(o);'),
+              ('src/library/module.cpp', 'free_sized(buffer, size);', 'free(buffer);'),
+          ]:
+              f = root / rel
+              s = f.read_text()
+              assert old in s, (rel, old)
+              f.write_text(s.replace(old, new))
+              print('patched', rel)
+          PY
       - name: Build libuv and OpenSSL for Android
         run: |
           export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME

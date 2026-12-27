@@ -19,7 +19,7 @@
   - 官方 VS Code Lean 4 unicode-input 表 **1,865 条** `\` 缩写（`\to`、`\forall`、`\R`、`\<=`、`\=>`…），空格/回车确认；也支持前缀自动替换（`\alp7` → `α7`）；
   - 15 个中文分类、479 个符号的点按面板（常用/逻辑/箭头/关系/集合/数论/代数/分析/拓扑/范畴论/希腊字母/上下标/黑板体/括号/其他）；
   - 输入 `\` 时弹出缩写候选项（egui CompletionPopup，可点选）。
-- **Lean / Mathlib 函数浏览器**：离线索引约 15 万条声明（名称、种类、模块、行号、签名、文档），可按名称/命名空间子串搜索，查看签名和文档，一键插入名称或 `#check`。
+- **Lean / Mathlib 函数浏览器**：离线索引约 34 万条声明（名称、种类、模块、行号、签名、文档），可按名称/命名空间子串搜索，查看签名和文档，一键插入名称或 `#check`。
 - **字体**：JuliaMono（代码/数学）+ Noto Sans Math + Noto Sans SC（完整中文，OFL）；GB2312 6763 字与全部 UI/符号覆盖率 100%，不再出现乱码方框。`NotoSansSC-Regular.ttf` 由 Noto Sans SC 可变字体在 wght=400 实例化的 TrueType 版（10.6 MB，避免 ab_glyph 的 CFF 兼容风险）；同目录也保留字体组交付的 CFF OTF 与 1.85 MB 的 OFL 子集 `ui-cjk.ttf` 作为嵌入回退。
 - **画中画后台保活（实验代码，当前版本未启用）**：`src/pip.rs` 实现了纯 Rust JNI 自动进入画中画（需 Android 12+）；但本机 ColorOS 已有视频画中画时会冲突，且 JNI 调用在真机上导致过窗口异常，因此当前版本已关闭该功能并从清单移除 `supportsPictureInPicture`，App 以“保持前台 + 进程常驻”方式复用已预热的 LSP。
 - **其它**：编辑内容自动保存到 `files/last.lean`（若上次代码含 `import Mathlib`，重启后恢复）；约 1.1 秒防抖自动编译 + “运行”立即编译；示例/清空。
@@ -47,7 +47,7 @@
 - 4.39 Android 工具链由 `.github/workflows/build-android-nightly-toolchain.yml` 在 GitHub Actions 交叉编译（NDK r30 + host Lean 4.39 nightly；含 libuv/OpenSSL/CaDiCaL、`free_sized` 补丁、`libc++_shared.so`）；
 - mathlib4 oleans 来自 `C:\apps\mathlib4\.lake\build\lib\lean`（5 种扩展：`.olean/.olean.private/.olean.server/.ir/.sig`）+ 7 个依赖包；
 - 字体 `NotoSansSC-Regular.otf`、`NotoSansMath-Regular.ttf`（OFL，许可证在 `assets/fonts/`）；
-- `decls.tsv`（约 15 万条）由 `scripts/build_decl_index.py` 从本地 `C:\apps\mathlib4` 与 `C:\apps\lean\src\lean` 源码生成（不 import Mathlib，4 GB 内存主机可跑）。
+- `decls.tsv`（341,190 条，73.8 MiB）由 `scripts/build_decl_index.py` 从本地 `C:\apps\mathlib4` 与 `C:\apps\lean\src\lean` 源码生成（不 import Mathlib，4 GB 内存主机约 5 分钟可跑）；该文件已被 `.gitignore` 排除，构建完整 APK 前需先生成或放到 `rust-app/assets/`。
 
 ### 命令
 
@@ -124,3 +124,12 @@ assets-nightly/
 - `artifacts/decl-index/REPORT.md`：声明索引生成、覆盖率与限制；
 - `artifacts/symbols/REPORT.md`：官方缩写表、分类与触发语义；
 - `artifacts/fonts/REPORT.md`：字体来源、覆盖审计、许可证。
+
+## 当前构建状态（2026-12-27）
+
+- 最终完整 APK：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**，sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`（versionName 5.0-rust-4.39 / versionCode 6；无 PiP 清单属性；TTF 中文字体；decls v4）。
+- 构建耗时：7-Zip + zipalign + apksigner 共 2551 s（约 42.5 min，本机 2 核）。
+- 代码：`liblean4_android.so` 9,918,584 B（build14，含首次两帧 UI 阶段日志到 `files/ui.log`，便于排查启动问题）。
+- **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
+- **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
+- 详见 `docs/rust-app-verification.md`。

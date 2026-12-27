@@ -44,6 +44,9 @@
 
 ## 待完成
 
-- 用 build14 dev 包验证黑屏原因（无 PiP 清单 / TTF / 无 decls / 无字体 变体已打好在 `rust-app/build/dev-*.apk`）；如仍黑屏，根据 `files/ui.log` 阶段定位并修复。
-- 安装最终 4.39 完整 APK（约 3.2 GB），验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
-- 更新本文件与 `rust-app/README.md` 的实测数字。
+- **最终完整 APK 已构建（2026-12-27 14:11 UTC）**：`rust-app/build/lean4-android-4.39-rust.apk`，2.999 GB（2,998,739,977 B），sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`，elapsed=2551.2 s；versionName 5.0-rust-4.39 / versionCode 6；清单无 `supportsPictureInPicture`/`resizeableActivity`；TTF 中文字体；decls v4；`--skip-verify`（只做了 zipalign + apksigner sign）。
+- 待完成（需手机重新连接）：
+  1. 用 build14 dev 包验证黑屏原因（已有变体：`dev-nopip.apk`、`dev-ttf.apk`、`dev-none.apk`、`dev-mini.apk`、`dev-empty.apk`、`dev-build14.apk`，均在 `rust-app/build/`）；若仍黑屏，根据 `files/ui.log` 阶段定位并修复。
+  2. 卸载旧版后安装最终 4.39 完整 APK，验证资源释放、4.39 预热耗时、`#check`/`ring` 输出、字体、符号面板、hover、补全、函数浏览器与错误下划线。
+  3. 更新本文件与 README 的实测数字。
+- 代码与文档已推送到 GitHub `main`（commit `eabd36b`，父提交 `683463b`）；本文件后续更新会再提交。

@@ -1,0 +1,148 @@
+name: Build Lean 4.39.0-nightly-2026-12-17 Android toolchain
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      LEAN_COMMIT: 9afc056e21744a3cefba1dc459201b4f3e881c72
+      LEAN_CHANNEL: nightly-2026-12-17
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
+          df -h
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential cmake ninja-build clang lld llvm zstd curl unzip git perl pkg-config ca-certificates
+          df -h
+      - name: Download Android NDK r30
+        run: |
+          cd /opt
+          sudo curl -sSL -o ndk.zip https://dl.google.com/android/repository/android-ndk-r30-linux.zip
+          sudo unzip -q ndk.zip
+          sudo mv android-ndk-r30 android-ndk
+          sudo rm ndk.zip
+          echo "ANDROID_NDK_HOME=/opt/android-ndk" >> $GITHUB_ENV
+          echo "ANDROID_NDK_ROOT=/opt/android-ndk" >> $GITHUB_ENV
+      - name: Install host Lean 4.39.0-nightly-2026-12-17
+        run: |
+          curl -sSf https://elan.lean-lang.org/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:${LEAN_CHANNEL}
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+          $HOME/.elan/bin/lean --version
+      - name: Fetch Lean, libuv, OpenSSL sources
+        run: |
+          BUILD=$RUNNER_TEMP/lean-android-build
+          echo "BUILD=$BUILD" >> $GITHUB_ENV
+          mkdir -p $BUILD
+          mkdir -p $BUILD/lean4
+          git -C $BUILD/lean4 init -q
+          git -C $BUILD/lean4 remote add origin https://github.com/leanprover/lean4
+          git -C $BUILD/lean4 fetch --depth 1 origin $LEAN_COMMIT
+          git -C $BUILD/lean4 checkout -q FETCH_HEAD
+          git -C $BUILD/lean4 rev-parse HEAD
+          git clone --depth 1 --branch v1.53.0 https://github.com/libuv/libuv $BUILD/libuv
+          git clone --depth 1 --branch openssl-3.5.0 https://github.com/openssl/openssl $BUILD/openssl
+          git -C $BUILD/lean4 apply "$GITHUB_WORKSPACE/build/patches/0001-runtime-object-mte.patch"
+          git -C $BUILD/lean4 apply "$GITHUB_WORKSPACE/build/patches/0002-stdlib-make-cc-and-links.patch"
+      - name: Patch Android <37 free_sized unavailable in runtime
+        run: |
+          python3 - <<'PY'
+          import os, pathlib
+          root = pathlib.Path(os.environ['BUILD']) / 'lean4'
+          for rel, old, new in [
+              ('src/include/lean/lean.h', 'free_sized(ptr, *ptr + sizeof(size_t));', 'free(ptr);'),
+              ('src/runtime/object.cpp', 'free_sized(o, sz);', 'free(o);'),
+              ('src/library/module.cpp', 'free_sized(buffer, size);', 'free(buffer);'),
+          ]:
+              f = root / rel
+              s = f.read_text()
+              assert old in s, (rel, old)
+              f.write_text(s.replace(old, new))
+              print('patched', rel)
+          PY
+      - name: Build libuv and OpenSSL for Android
+        run: |
+          export ANDROID_NDK_ROOT=$ANDROID_NDK_HOME
+          NDK=$ANDROID_NDK_HOME
+          TOOLCHAIN=$NDK/build/cmake/android.toolchain.cmake
+          NDK_BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          cmake -S $BUILD/libuv -B $BUILD/libuv-build -G Ninja -DCMAKE_TOOLCHAIN_FILE=$TOOLCHAIN -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 -DCMAKE_BUILD_TYPE=Release -DLIBUV_BUILD_TESTS=OFF -DBUILD_TESTING=OFF
+          cmake --build $BUILD/libuv-build
+          ( cd $BUILD/openssl && PATH="$NDK_BIN:$PATH" ./Configure android-arm64 -D__ANDROID_API__=30 no-shared no-tests no-comp --prefix=$BUILD/openssl-install && PATH="$NDK_BIN:$PATH" make -j$(nproc) && PATH="$NDK_BIN:$PATH" make install_dev )
+      - name: Prepare cross-compile shims and seeds
+        run: |
+          NDK=$ANDROID_NDK_HOME
+          NDK_BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          SYSROOT=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+          cat > $BUILD/ndk-cc.sh <<EOF
+          #!/usr/bin/env bash
+          exec $NDK_BIN/clang --target=aarch64-linux-android30 --sysroot=$SYSROOT -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -I $BUILD/libuv/include "\$@"
+          EOF
+          chmod +x $BUILD/ndk-cc.sh
+          mkdir -p $BUILD/stage/leantar/leantar-v0.1.22-pre3-aarch64-unknown-linux-musl
+          curl -sSL https://github.com/Kha/leangz/releases/download/v0.1.22-pre3/leantar-v0.1.22-pre3-aarch64-unknown-linux-musl.tar.gz -o $RUNNER_TEMP/leantar.tar.gz
+          tar -xzf $RUNNER_TEMP/leantar.tar.gz -C $BUILD/stage/leantar
+          chmod +x $BUILD/stage/leantar/leantar-v0.1.22-pre3-aarch64-unknown-linux-musl/leantar
+      - name: Configure stage1 (cross)
+        run: |
+          NDK=$ANDROID_NDK_HOME
+          TOOLCHAIN=$NDK/build/cmake/android.toolchain.cmake
+          NDK_BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          SYSROOT=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+          HOST_TC=$HOME/.elan/toolchains/leanprover--lean4-nightly---nightly-2026-12-17
+          cmake -S $BUILD/lean4 -B $BUILD/stage \
+            -DSTAGE1_PREV_STAGE="$HOST_TC" \
+            -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
+            -DCMAKE_BUILD_TYPE=Release -DSTAGE1_CMAKE_BUILD_TYPE=Release \
+            -DUSE_MIMALLOC=OFF -DUSE_GMP=OFF \
+            -DSTAGE1_LIBUV_LIB="$BUILD/libuv-build/libuv.a" -DSTAGE1_LIBUV_INCLUDE_DIR="$BUILD/libuv/include" \
+            -DSTAGE1_LEAN_CC_EXE="$BUILD/ndk-cc.sh" \
+            -DSTAGE1_OPENSSL_ROOT_DIR="$BUILD/openssl-install" -DSTAGE1_OPENSSL_USE_STATIC_LIBS=ON \
+            -DSTAGE1_OPENSSL_CRYPTO_LIBRARY="$BUILD/openssl-install/lib/libcrypto.a" \
+            -DSTAGE1_OPENSSL_SSL_LIBRARY="$BUILD/openssl-install/lib/libssl.a" \
+            -DSTAGE1_OPENSSL_INCLUDE_DIR="$BUILD/openssl-install/include" \
+            -DSTAGE1_LEANC_EXTRA_CC_FLAGS="--target=aarch64-linux-android30 --sysroot=$SYSROOT -fPIC -ffunction-sections -fdata-sections -fvisibility=hidden -I$BUILD/libuv/include" \
+            -DSTAGE1_LEAN_EXTRA_LINKER_FLAGS="-Wl,--gc-sections -Wl,--allow-shlib-undefined" \
+            > $RUNNER_TEMP/configure.log 2>&1 || { tail -n 120 $RUNNER_TEMP/configure.log; exit 1; }
+          tail -n 15 $RUNNER_TEMP/configure.log
+      - name: Build stage1
+        run: |
+          set +e
+          make -C $BUILD/stage stage1 -j$(nproc) > $RUNNER_TEMP/build.log 2>&1
+          rc=$?
+          echo "make exit=$rc"
+          tail -n 100 $RUNNER_TEMP/build.log
+          ls -la $BUILD/stage/stage1/bin 2>/dev/null | head -20
+          ls -la $BUILD/stage/stage1/lib/lean/libleanshared*.so 2>/dev/null | head
+          if [ ! -f $BUILD/stage/stage1/bin/lean ] || [ ! -f $BUILD/stage/stage1/lib/lean/libleanshared.so ]; then exit 1; fi
+          exit 0
+      - name: Package toolchain artifact
+        run: |
+          S=$BUILD/stage/stage1
+          OUT=$BUILD/android-toolchain
+          mkdir -p $OUT/bin $OUT/lib/lean
+          cp -a $S/bin/lean $OUT/bin/
+          cp -a $S/lib/lean/*.so $OUT/lib/lean/
+          ( cd $S/lib/lean && find . -type f \( -name '*.olean' -o -name '*.olean.private' -o -name '*.olean.server' -o -name '*.ir' -o -name '*.sig' \) -print0 | while IFS= read -r -d '' f; do mkdir -p "$OUT/lib/lean/$(dirname "$f")"; cp -a "$f" "$OUT/lib/lean/$f"; done )
+          cp $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so $OUT/lib/lean/ || true
+          READELF=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf
+          echo '=== NEEDED libleanshared ==='
+          $READELF -d $OUT/lib/lean/libleanshared.so | grep NEEDED || true
+          echo '=== NEEDED lean ==='
+          $READELF -d $OUT/bin/lean | grep NEEDED || true
+          echo "olean count: $(find $OUT/lib/lean -name '*.olean' | wc -l)"
+          du -sh $OUT
+          tar --zstd -cf $RUNNER_TEMP/lean4-rc2-android-toolchain.tar.zst -C $OUT .
+          ls -lh $RUNNER_TEMP/lean4-rc2-android-toolchain.tar.zst
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean4-rc2-android-toolchain
+          path: ${{ runner.temp }}/lean4-rc2-android-toolchain.tar.zst
+          compression-level: 0
+          retention-days: 14

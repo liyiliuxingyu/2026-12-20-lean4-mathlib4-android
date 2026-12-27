@@ -129,7 +129,8 @@ assets-nightly/
 
 - 最终完整 APK：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**，sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`（versionName 5.0-rust-4.39 / versionCode 6；无 PiP 清单属性；TTF 中文字体；decls v4）。
 - 构建耗时：7-Zip + zipalign + apksigner 共 2551 s（约 42.5 min，本机 2 核）。
-- 代码：`liblean4_android.so` 9,918,584 B（build14，含首次两帧 UI 阶段日志到 `files/ui.log`，便于排查启动问题）。
+- 代码：最终 APK 使用 build14 的 `liblean4_android.so` 9,918,584 B（含首次两帧 UI 阶段日志到 `files/ui.log`）。
+- 诊断包：[dev-build15.apk](build/dev-build15.apk)（42 MB，build15，sha256 `41ca9e1c3045310d8e92c74dc14070400a96b3d94887f17768ff187fb4f28e05`），新增**无需重编的运行时安全开关**：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup` 或 `no_layouter`，再启动即可二分定位黑屏；启动日志写入 `files/ui.log`。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
 - **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
 - **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
 - 详见 `docs/rust-app-verification.md`。

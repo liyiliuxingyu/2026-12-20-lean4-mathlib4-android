@@ -89,6 +89,21 @@ jobs:
           curl -sSL https://github.com/Kha/leangz/releases/download/v0.1.22-pre3/leantar-v0.1.22-pre3-aarch64-unknown-linux-musl.tar.gz -o $RUNNER_TEMP/leantar.tar.gz
           tar -xzf $RUNNER_TEMP/leantar.tar.gz -C $BUILD/stage/leantar
           chmod +x $BUILD/stage/leantar/leantar-v0.1.22-pre3-aarch64-unknown-linux-musl/leantar
+      - name: Build CaDiCaL for Android (cross)
+        run: |
+          NDK=$ANDROID_NDK_HOME
+          NDK_BIN=$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin
+          SYSROOT=$NDK/toolchains/llvm/prebuilt/linux-x86_64/sysroot
+          CXX="$NDK_BIN/aarch64-linux-android30-clang++"
+          mkdir -p $BUILD/cadical/src
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical $BUILD/cadical/src/cadical
+          cd $BUILD/cadical/src/cadical
+          make -f $BUILD/lean4/src/cadical.mk -j$(nproc) \
+            CXX="$CXX" \
+            CXXFLAGS="--target=aarch64-linux-android30 --sysroot=$SYSROOT -fPIC -fvisibility=hidden -DNCLOSEFROM" \
+            LDFLAGS="--target=aarch64-linux-android30 --sysroot=$SYSROOT -pie" \
+            AR="$NDK_BIN/llvm-ar"
+          file $BUILD/cadical/cadical $BUILD/cadical/libcadical.a
       - name: Configure stage1 (cross)
         run: |
           NDK=$ANDROID_NDK_HOME
@@ -98,6 +113,9 @@ jobs:
           HOST_TC=$HOME/.elan/toolchains/leanprover--lean4-nightly---nightly-2026-12-17
           cmake -S $BUILD/lean4 -B $BUILD/stage \
             -DSTAGE1_PREV_STAGE="$HOST_TC" \
+            -DCADICAL="$BUILD/cadical/cadical" \
+            -DCADICAL_LIB="$BUILD/cadical/libcadical.a" \
+            -DCADICAL_INCLUDE_DIR="$BUILD/cadical/src/cadical/src" \
             -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-30 \
             -DCMAKE_BUILD_TYPE=Release -DSTAGE1_CMAKE_BUILD_TYPE=Release \
             -DUSE_MIMALLOC=OFF -DUSE_GMP=OFF \

@@ -127,7 +127,7 @@ assets-nightly/
 - `src/library.rs`：离线声明索引加载/搜索；
 - `src/pip.rs`：raw JNI 画中画自动进入（实验代码，当前版本未启用）；
 - `assets/`：JuliaMono、Noto Sans SC/Math（OFL）、`ui-cjk.ttf`（OFL 子集回退）、`abbreviations.tsv`、`symbols.tsv`、`decls.tsv`、`UTC`；
-- `scripts/pack_apk.py`、`scripts/build_decl_index.py`、`scripts/stage_assets.py`、`scripts/build_local.ps1`；
+- `scripts/pack_apk.py`、`scripts/build_decl_index.py`、`scripts/stage_assets.py`、`scripts/build_local.ps1`、`scripts/device_test.py`（真机一键冒烟/黑屏二分：`python scripts/device_test.py --apk build/dev-build16-full.apk --flags no_popup`，结果存 `artifacts/device-test/<label>/`）；
 - `AndroidManifest.xml`、`res/values/styles.xml`、`Cargo.toml`。
 
 ## 已知限制

@@ -27,7 +27,7 @@
 ## 启动预热与“每次都重新加载”问题
 
 打开 App 时默认代码是 `import Mathlib ...`，App 启动后立即在后台启动 `lean --server` 并预热；在真机上
-**完整 `import Mathlib` 冷启动约 54–60 秒**（rc1 4.38 实测 59.41 s、4.39 实测数据见文末验证记录），之后增量编译仅数秒。
+**完整 `import Mathlib` 冷启动约 50–60 秒**（rc1 4.38 实测 59.41 s；4.39 最终包实测：资源释放 21.9 s + 预热 49.73 s，进程启动到就绪 71.7 s；数据已释放时重开预热 52.13 s），之后增量编译仅 0.3–0.4 s。
 **只要 App 进程不被系统回收，Lean 服务与已加载的 mathlib4 一直常驻**，重新回到 App 不需要重新预热。
 
 为什么不能“秒开”？我们实测并阅读了 Lean 4.39 的增量快照（`--incr-header-save` / `--incr-load`）：
@@ -138,11 +138,11 @@ assets-nightly/
 ## 已知限制
 
 - 首次启动（或进程被回收后）必须重新预热 mathlib4（约 1 分钟）；快照方案受上游 #17500 与 #17500 之外的限制，见上。
-- 进程内常驻；若 ColorOS 杀掉进程，下次启动会重新预热。画中画保活当前版本未启用（见上）。
+- 进程内常驻；若 ColorOS 杀掉进程，下次启动会重新预热（实测按 Home 后约 2.5 s 进程即被回收）。画中画保活当前版本未启用（见上）。
 - 补全项的 `detail` 文档在 Lean 中通过 `completionItem/resolve` 懒加载；本实现未调用 resolve，因此补全列表主要显示名称（签名/文档用悬停或函数浏览器查看）。
 - 函数索引由源码静态解析生成，签名/文档为尽力提取（可能有少量解析遗漏）；不是 Lean 环境 dump。
 - 未实现：go-to-definition、goal 面板（`$/lean/plainGoal`）、重命名、语义高亮等更深的 IDE 功能。
-- 首次安装需解压约 9.2 GB 数据到应用私有目录（真机约 18 秒，取决于存储）；APK 约 3.2 GB，安装较慢。
+- 首次安装需解压约 9.2 GB 数据到应用私有目录（真机实测 21.9 s，取决于存储）；APK 约 3.0 GB，流式安装约 332 s。
 - 兜底基础包使用旧 build7 UI：无 hover/补全/函数库/新字体，少量中文为豆腐块；仅用于在新 UI 修复前验证 4.39 加载/编译。
 - targetSdk 28 / minSdk 30；允许从应用数据目录执行 `lean`（Android 10+ 的 W^X 兼容）。
 
@@ -156,15 +156,16 @@ assets-nightly/
 
 ## 当前构建状态（2026-12-27）
 
-- 最终完整 APK：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**，sha256 `a741a25db25ec6336e760f69e944bb092b433f26810d02a49a2247430b59864c`（versionName 5.0-rust-4.39 / versionCode 6；无 PiP 清单属性；TTF 中文字体；decls v4）。
-- 构建耗时：7-Zip + zipalign + apksigner 共 2551 s（约 42.5 min，本机 2 核）。
-- 代码：最终 APK 使用 build14 的 `liblean4_android.so` 9,918,584 B（含首次两帧 UI 阶段日志到 `files/ui.log`）。
-- 诊断包（build16，均带 no-PiP 清单 + 阶段/字体/frame done 日志 + 安全开关；最终 APK 仍是 build14）：
+- 最终完整 APK（**已真机验证**）：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**（2,998,744,073 B），sha256 `c94ff72503c4822624608676c1dbc9517decbec1330c6b1803af42f2cf850f78`（versionName 5.1-rust-4.39 / versionCode 7；无 PiP 清单属性；TTF 中文字体；decls v4；2026-12-28 重打）。
+- 构建耗时：7-Zip + zipalign + apksigner 共 772.1 s（约 12.9 min，本机 2 核）；`apksigner verify` → Verifies（v3；cert SHA-256 `869095c1…`）。
+- 代码：最终 APK 使用 **build17** 的 `liblean4_android.so` 9,921,520 B——修复了自定义 layouter `#` 分支死循环（黑屏根因），保留阶段日志与安全开关。
+- 诊断/修复包：[dev-build17.apk](build/dev-build17.apk)（42 MB，sha256 `488b9e5d51ec0ff9b8f3f11ecf2a780897e25aacc6f02e5b7103b908282ddad6`，build17 修复 `.so` + 小资源；用于在 rc1 数据上验证 UI 正常）。
+- build16 诊断包（历史，用于二分黑屏；均带 no-PiP 清单 + 阶段/字体/frame done 日志 + 安全开关）：
   - [dev-build16-full.apk](build/dev-build16-full.apk)：42.2 MB，sha256 `5014ea33c99bf08451002dc9d776487997dc1431813be530627494b607638200`（TTF 全量 10.6 MB）
   - [dev-build16-otf.apk](build/dev-build16-otf.apk)：35.8 MB，sha256 `8fbdf129d376c127e9eebe8ddd9a534530964e94d984a583c58eeefb464da384`（CFF OTF 全量 8.3 MB，用于字体 A/B）
   - [dev-build16-ttfsub.apk](build/dev-build16-ttfsub.apk)：37.3 MB，sha256 `8a7583e6eb600ebe83774a33bce9574e346c5fddf7d73dc4d2b13f53ba636ab4`（TrueType 子集 2.37 MB，与 ui-cjk 相同 7,954 个码点）
   - 运行时开关：在应用私有目录 `files/` 放置 `safe_ui`（同时关闭自定义 layouter 与补全弹窗）、`no_popup`、`no_layouter` 或 `small_fonts`（跳过运行时 Noto 大字体、只用嵌入子集），再启动即可二分定位黑屏；日志写入 `files/ui.log`（含选中字体资产、逐阶段、`ui: frame N done`）。`adb shell run-as com.leanandroid.runner sh -c 'touch files/safe_ui'`。
-- 兜底基础包（旧 UI）：`rust-app/build/lean4-android-4.39-basic.apk`，**2.965 GB**（2,964,528,412 B），sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`；= build7 旧 UI `.so`（8,016,752 B）+ 4.39 toolchain/mathlib4；**7 个依赖包 olean 已合并进 `mathlib/olean`（46,235 项）、无 `mathlib/deps`**（build7 不扫描 deps；第一版 `50f954e1…` 因缺 deps 不可用，已被覆盖）；60,686 条目；`apksigner verify` → Verifies（v3）；旧 UI 有少量豆腐块、无 hover/补全/函数库/新字体；需先卸载旧版再安装；**尚未真机验证**。详见 `docs/rust-app-basic-fallback.md`。
-- **未完成真机安装验证**：手机 USB/ADB 在 2026-12-27 21:03（北京时间）断开，之后 `adb devices` 一直为空；build13 新 UI 曾出现窗口黑屏（旧 build7 同环境正常），build14 移除 PiP 清单属性、改用 TTF 字体并加入阶段日志，但尚未在真机上确认。请先安装本文的 dev 包确认 UI 是否出现；若仍黑屏，执行 `adb shell run-as com.leanandroid.runner cat files/ui.log` 并把最后几行反馈。
+- 兜底基础包（旧 UI，**根因修复后不再必需，仅作应急兜底；尚未真机验证**）：`rust-app/build/lean4-android-4.39-basic.apk`，**2.965 GB**（2,964,528,412 B），sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`；= build7 旧 UI `.so`（8,016,752 B）+ 4.39 toolchain/mathlib4；**7 个依赖包 olean 已合并进 `mathlib/olean`（46,235 项）、无 `mathlib/deps`**（build7 不扫描 deps；第一版 `50f954e1…` 因缺 deps 不可用，已被覆盖）；60,686 条目；`apksigner verify` → Verifies（v3）；旧 UI 有少量豆腐块、无 hover/补全/函数库/新字体；需先卸载旧版再安装；**尚未真机验证**。详见 `docs/rust-app-basic-fallback.md`。
+- **真机验证（2026-12-28，PFZM10 / Android 15）——通过**：`adb uninstall` 清旧数据后流式安装最终包 332 s；首次启动 UI 立即渲染，资源释放 21.9 s，`LSP compile done errs=0 warns=0 secs=49.73 ok=true was_ready=false`，进程启动到就绪 71.7 s，界面 `✓ mathlib4 已就绪 · 49.7s`；默认代码输出两条 `#check` 签名、`Goals accomplished!`、`45`；语法高亮 / 中文与数学字体 / 15 类符号 / 函数库（341,190 条；`Real.sin` → 100 条结果、详情与 `插入 #check`）/ 补全弹窗（`Real.sin` → 120 项）/ hover（117–139 字符）/ 符号插入 / `\to `→`→` / 错误红色下划线 / 增量编译（0.27–0.44 s）均验证通过。**温启动**：按 Home 后 ColorOS 在约 2.5 s 内回收进程，返回会重新预热（实测 52.13 s，无重新释放资源）；保持前台/进程存活期间服务常驻。详见 `docs/rust-app-verification.md` 与 `docs/rust-app-device-summary.md`。
 - **安装最终完整包前请先卸载旧版**（`adb uninstall com.leanandroid.runner`），以清除旧 rc1 数据标记；否则旧的 `rc1-v6` 标记会让释放逻辑跳过 4.39 资源。
 - 详见 `docs/rust-app-verification.md`；真机操作步骤与日志判读见 `docs/rust-app-device-runbook.md`。

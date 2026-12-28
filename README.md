@@ -1,5 +1,7 @@
 # 2026-12-20-lean4-mathlib4-android
 
+> **2026-12-28 更新：Rust App 已在 PFZM10 真机验证通过（UI 黑屏根因已定位并修复）；最终包 3.0 GB，首次启动资源释放约 22 s + mathlib4 预热约 50 s。**
+>
 > **2026-12-27 更新：当前 App 已重写为纯 Rust（eframe/egui + NativeActivity，无 Java/Kotlin/Gradle），
 > 使用 Lean 4.39.0-nightly-2026-12-17 + 本地 \`C:\\apps\\mathlib4\` 预编译 olean，
 > 常驻 \`lean --server\` LSP，并新增悬停提示、补全、错误波浪线、1,865 条官方符号缩写与分类符号面板、
@@ -22,7 +24,7 @@
 | Lean | **v4.38.0-rc2**，commit `f0762daa887268d43a6198ba4c4eed7f8e3ad59b` | Termux 原生 bionic 构建完成，编译验证通过 |
 | mathlib4 | `master`，commit `094c6c4dd69cbfc98c60cc6559c824c4b975888f`（2026-12-19） | olean 缓存加载验证通过，完整 `import Mathlib` 编译通过 |
 | Lean4 Android APK（旧 Java 版） | v3.2，Lean 4.38.0-rc1 + mathlib4 `38b052b` | 源码在 `android-app/`；历史版本，约 3.19 GB，未上传 |
-| **Lean4 Android App（Rust，当前）** | v5.0，Lean **4.39.0-nightly-2026-12-17**（`9afc056e`）+ 本地 mathlib4 oleans（9,247 模块） | 常驻 LSP / 增量编译 / hover / 补全 / 函数浏览器 / 符号输入；真机验证见 `rust-app/README.md` |
+| **Lean4 Android App（Rust，当前）** | v5.1，Lean **4.39.0-nightly-2026-12-17**（`9afc056e`）+ 本地 mathlib4 oleans（9,247 模块） | 常驻 LSP / 增量编译 / hover / 补全 / 函数浏览器 / 符号输入；**2026-12-28 真机验证通过**（黑屏根因已修复），详见 `rust-app/README.md` 与 `docs/rust-app-verification.md` |
 
 说明：Termux 侧 mathlib4 master 的 `lean-toolchain` 指定 `leanprover/lean4:v4.38.0-rc2`，所以 Termux 采用这个配套版本。
 当前 Rust App 使用本地 `C:\apps\lean`（4.39.0-nightly-2026-12-17）与 `C:\apps\mathlib4` 的匹配 oleans，见 [rust-app/README.md](rust-app/README.md)。

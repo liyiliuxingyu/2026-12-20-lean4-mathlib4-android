@@ -13,6 +13,8 @@ adb shell getprop ro.build.version.sdk   # 35 = Android 15
 
 当前手机数据：`/data/user/0/com.leanandroid.runner/files` 有旧 rc1（4.38）`toolchain/` + `mathlib/` 与标记 `.lean-*-ready-rc1-v6`，因此 **dev 包**（不含资源）可复用这些数据；**最终 4.39 完整包必须先卸载**（或清数据），否则旧标记会让释放逻辑跳过 4.39 资源。
 
+> **2026-12-28 更新**：黑屏根因已定位并修复（`layout_code` 的 `#` 分支死循环）；build17 已真机验证 UI 正常，4.39 最终包（versionCode 7 / sha256 `c94ff725…`）已在 PFZM10 完成全新安装与验证（见 `docs/rust-app-verification.md` 与 `docs/rust-app-device-summary.md`）。下面的 build16 二分流程保留作记录；`no_popup`/`no_layouter`/`safe_ui`/`small_fonts` 仅作诊断开关。
+
 ## 1. 先验证新 UI（保留旧数据）
 
 ```powershell
@@ -79,7 +81,7 @@ python .\...\device_test.py --apk .\...\build\lean4-android-4.39-rust.apk --unin
 - `lean.log`：出现 `LSP initialized; didOpen doc_version=1`，约 55–70s 后 `LSP compile done errs=0 warns=0 secs=... ok=true was_ready=false`；记录实际秒数。
 - 首次运行输出：`#check Real.sin_sq_add_cos_sq`、`#check Nat.add_comm`、`ring`、`#eval ... = 45`。
 - `files/ui.log`：`new: fonts done (small_fonts=false; julia=embedded, math=...B, cjk=NotoSansSC-Regular.ttf:...B)`；`first frame`、`frame 1/2 done`。
-- `dumpsys package` 版本应为 `versionName=5.0-rust-4.39`、`versionCode=6`；APK sha256 `a741a25d…`。
+- `dumpsys package` 版本应为 `versionName=5.1-rust-4.39`、`versionCode=7`；APK sha256 `c94ff725…`。
 - 截图：`artifacts/device-test/final439/screenshot.png`。
 
 ### 2.1 功能逐项验证（真机手动）
@@ -96,7 +98,7 @@ python .\...\device_test.py --apk .\...\build\lean4-android-4.39-rust.apk --unin
 
 ## 3. 兜底包
 
-`build/lean4-android-4.39-basic.apk`（2,964,528,412 B，sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`）：build7 简单 UI（已知可渲染）+ 4.39 工具链/mathlib4。
+`build/lean4-android-4.39-basic.apk`（2,964,528,412 B，sha256 `a387bdc671d416ee0af113079234b15db943c8c42caffee56d405d538e9069bc`）：build7 简单 UI（已知可渲染）+ 4.39 工具链/mathlib4。**注：黑屏根因已修复，最终 4.39 包已验证通过；本兜底包不再必需，仅作应急备份（未真机验证）。**
 
 - **为什么是“合并布局”**：build7 的 `LEAN_PATH` 只含 `toolchain/lib/lean` 与 `mathlib/olean`，不扫描 `mathlib/deps`；因此兜底包把 7 个依赖包 olean 合并进 `mathlib/olean`（46,235 项），不含 `mathlib/deps`。第一版基础包（sha256 `50f954e1…`）因缺 deps 不可用，已被当前包覆盖。
 - 旧 UI 限制：少量中文豆腐块（`artifacts/old_01.png`）、无 hover/补全/函数库/新字体/完整符号面板；仅用于验证 4.39 预热与编译。

@@ -1,5 +1,36 @@
 # UI 黑屏审计报告（build13 对比 build7）
 
+## 0.5 POST-AUDIT 结论更新（2026-12-28，真机定位，已推翻“未找到 bug”）
+
+**根因已找到并修复**：`src/lib.rs` 自定义 layouter `layout_code` 的 `#` 命令高亮分支存在**死循环**：
+
+```rust
+if c == '#' && i + 1 < n && chars[i + 1].is_ascii_alphabetic() {
+    let mut j = i;                                   // ← j 从 i 开始
+    while j < n && (chars[j].is_ascii_alphanumeric() || chars[j] == '_') { styles[j] = 5; j += 1; }
+    i = j;                                           // ← chars[i] 是 #，循环体不执行，j == i → i 不变，死循环
+    continue;
+}
+```
+
+- 默认代码包含 `#check Real.sin_sq_add_cos_sq`、`#check Nat.add_comm`、`#eval (List.range 10).sum`，因此**首帧第一次排版到 `#` 就永久循环**，UI 线程卡在 `editor: before textedit` 与 `after textedit` 之间；进程与 Lean 后台线程正常，所以表现为黑屏但进程存活。
+- 修复：`styles[i] = 5; let mut j = i + 1;`（`#` 自身与后续字母数字都按命令着色，且保证推进）。
+
+**真机 A/B 证据（build16 诊断包，PFZM10；日志在 `artifacts/device-test/`）**：
+
+| 测试 | flags | 结果 |
+| --- | --- | --- |
+| T1 | （无） | `ui.log` 停在 `editor: before textedit`，无 `after textedit` / `frame 1 done`；屏幕黑 |
+| T2 | `no_popup` | 同样停在 `editor: before textedit` → **补全弹窗无关** |
+| T3 | `no_layouter`（默认 layouter，弹窗仍开） | `editor: after textedit` → `ui: view rendered` → `ui: frame 1 done` → `ui: frame 2 got update` 全部出现 → **自定义 layouter 是唯一原因** |
+
+- 由此排除：字体（TTF/OTF/大小）、Manifest PiP/缩放属性、`decls` 后台加载、CompletionPopup、EGL/呈现路径。旧 build7 能渲染是因为它没有自定义 layouter。
+- 审计原 H1（首帧 UI 线程卡在编辑器文本栈，30–35%）方向正确，但漏掉了 `#` 分支的推进错误；H2/H3/H4/H5 均被真机 A/B 排除。
+- 修复版本 **build17**（`versionName 5.1-rust-4.39` / `versionCode 7`）；真机验证结果见 `docs/rust-app-verification.md`。
+- **最终 4.39 包验证（2026-12-28）**：用 build17 重打的最终包已全新安装并通过真机验证（UI/预热/输出/字体/符号/hover/补全/函数库/错误下划线/缩写），详见 `docs/rust-app-verification.md` 与 `docs/rust-app-device-summary.md`。
+
+---
+
 日期：2026-12-27 23:xx（Asia/Shanghai）。范围：只读审计 `lean4-mathlib4-android/rust-app/` 源码、APK 构建产物、截图/日志记录与 cargo registry 中的 egui/epaint/skrifa 源码；未修改 Rust 源、清单或资产；未使用 adb/手机。本报告写入 `artifacts/ui-audit/`。
 
 ## 0. 结论摘要（TL;DR）

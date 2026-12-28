@@ -527,7 +527,11 @@ fn layout_code(ui: &egui::Ui, text: &str, issues: &[Issue], wrap_width: f32) -> 
             continue;
         }
         if c == '#' && i + 1 < n && chars[i + 1].is_ascii_alphabetic() {
-            let mut j = i;
+            // BUGFIX: start at i + 1 and style the '#' itself. Starting j at i made
+            // the loop body never run ('#' is not alphanumeric), so i = j left i
+            // unchanged and this looped forever on the first '#check' / '#eval'.
+            styles[i] = 5;
+            let mut j = i + 1;
             while j < n && (chars[j].is_ascii_alphanumeric() || chars[j] == '_') { styles[j] = 5; j += 1; }
             i = j;
             continue;

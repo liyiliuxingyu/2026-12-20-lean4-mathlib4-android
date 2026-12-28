@@ -102,11 +102,12 @@ def main():
         say('install exit', r.stdout.strip() + ' ' + r.stderr.strip())
 
     # clear diagnostic flags, then set the requested ones; reset logs
-    clear = 'rm -f ' + ' '.join('files/' + f for f in FLAGS)
+    # NOTE: files/ lives in the app's private data dir, so every command must go through run-as.
+    clear = 'run-as ' + PKG + ' rm -f ' + ' '.join('files/' + f for f in FLAGS)
     shell(clear, timeout=30)
     if flags:
-        shell('sh -c "' + clear + '; ' + '; '.join('touch files/' + f for f in flags) + '"', timeout=30)
-    shell('rm -f files/ui.log files/lean.log', timeout=30)
+        shell('run-as ' + PKG + ' sh -c "' + '; '.join('touch files/' + f for f in flags) + '"', timeout=30)
+    shell('run-as ' + PKG + ' rm -f files/ui.log files/lean.log', timeout=30)
 
     say('flags:', ' '.join(flags) or '(none)')
     adb('logcat', '-c', timeout=20)

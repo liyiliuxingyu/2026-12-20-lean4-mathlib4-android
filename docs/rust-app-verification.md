@@ -101,6 +101,16 @@
 
 完整日志/截图：`artifacts/device-test/final439/`；汇总：`docs/rust-app-device-summary.md`。
 
+真机截图（已纳入仓库 `docs/images/`）：
+
+- 就绪界面与默认代码输出：![ready](images/2026-12-28-final439-ready.png)
+- 函数库搜索 `Real.sin`：![library](images/2026-12-28-final439-library.png)
+- 补全弹窗（`Real.sin` → 120 项）：![completion](images/2026-12-28-final439-completion.png)
+- 错误范围红色下划线：![error](images/2026-12-28-final439-error-underline.png)
+- 插入 `#check`：![insert](images/2026-12-28-final439-insert-check.png)
+- `\to ` + 空格 → `→`：![abbrev](images/2026-12-28-final439-abbrev.png)
+
+- **GitHub Release**：[v5.1-rust-4.39](https://github.com/liyiliuxingyu/2026-12-20-lean4-mathlib4-android/releases/tag/v5.1-rust-4.39)（APK 拆为 45 个 64 MiB 分卷 + `.sha256` + `SHA256SUMS.txt` + `README-4.39.md` + `dev-build17.apk`；合并后 sha256 与下方一致，各资产 digest 已逐一核对）。
 - **包**：`rust-app/build/lean4-android-4.39-rust.apk`，2,998,744,073 B，sha256 `c94ff72503c4822624608676c1dbc9517decbec1330c6b1803af42f2cf850f78`，构建 772.1 s；versionName **5.1-rust-4.39** / versionCode **7**；60,698 条目；`lib/arm64-v8a/liblean4_android.so` 9,921,520 B（build17）；`testzip` 通过；`apksigner verify --verbose --print-certs` → **Verifies**（v3 true；v1/v2 false；cert SHA-256 `869095c1…`）。
 - **安装**：`adb uninstall com.leanandroid.runner`（清旧 rc1 数据，7.4 s）→ `adb install -r -d` 流式安装 332.3 s → Success；新数据 uid u0_a321，首次释放后生成 `.lean-toolchain-ready-rc1-v6`（19:18）与 `.lean-mathlib-ready-rc1-v6`（19:19）。
 - **首次启动（全新数据）**：`ui.log`：`android_main 1798456718.997 → first frame 1798456719.392 → editor: before/after textedit → ui: view rendered → ui: frame 1 done → frame 2 got update → frame 2 done`（0.54 s 内完成两帧）；资源释放 21.9 s（worker start → `LSP initialize sent`）；`lean.log`：`LSP initialized; didOpen doc_version=1 chars=167` → `LSP compile done errs=0 warns=0 secs=49.73 ok=true was_ready=false`（1798456790.662）；**进程启动到就绪 71.7 s**（另含 `am start` 等待/轮询总计 91.1 s）；界面顶部 `✓ mathlib4 已就绪 · 49.7s`，状态 `● mathlib4 已就绪`。

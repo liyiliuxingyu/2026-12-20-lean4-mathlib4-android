@@ -156,6 +156,7 @@ assets-nightly/
 
 ## 当前构建状态（2026-12-27）
 
+- **GitHub Release**：[v5.1-rust-4.39](https://github.com/liyiliuxingyu/2026-12-20-lean4-mathlib4-android/releases/tag/v5.1-rust-4.39) — 最终 APK 按 64 MiB 拆成 45 卷（`lean4-android-4.39-rust.apk.part01…part45`）+ `.sha256` + `SHA256SUMS.txt` + `README-4.39.md` + `dev-build17.apk`；合并后校验 2,998,744,073 B / sha256 `c94ff725…`（已用同一 45 卷重算验证）。见 `docs/release-4.39.md`。
 - 最终完整 APK（**已真机验证**）：`rust-app/build/lean4-android-4.39-rust.apk`，**2.999 GB**（2,998,744,073 B），sha256 `c94ff72503c4822624608676c1dbc9517decbec1330c6b1803af42f2cf850f78`（versionName 5.1-rust-4.39 / versionCode 7；无 PiP 清单属性；TTF 中文字体；decls v4；2026-12-28 重打）。
 - 构建耗时：7-Zip + zipalign + apksigner 共 772.1 s（约 12.9 min，本机 2 核）；`apksigner verify` → Verifies（v3；cert SHA-256 `869095c1…`）。
 - 代码：最终 APK 使用 **build17** 的 `liblean4_android.so` 9,921,520 B——修复了自定义 layouter `#` 分支死循环（黑屏根因），保留阶段日志与安全开关。

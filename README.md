@@ -2,6 +2,8 @@
 
 > **2026-12-28 更新：Rust App 已在 PFZM10 真机验证通过（UI 黑屏根因已定位并修复）；最终包 3.0 GB，首次启动资源释放约 22 s + mathlib4 预热约 50 s。**
 >
+> **下载**：[GitHub Release v5.1-rust-4.39](https://github.com/liyiliuxingyu/2026-12-20-lean4-mathlib4-android/releases/tag/v5.1-rust-4.39)（最终 APK 45 个 64 MiB 分卷 + SHA256SUMS + dev-build17.apk；合并与安装见 `docs/release-4.39.md`）。
+>
 > **2026-12-27 更新：当前 App 已重写为纯 Rust（eframe/egui + NativeActivity，无 Java/Kotlin/Gradle），
 > 使用 Lean 4.39.0-nightly-2026-12-17 + 本地 \`C:\\apps\\mathlib4\` 预编译 olean，
 > 常驻 \`lean --server\` LSP，并新增悬停提示、补全、错误波浪线、1,865 条官方符号缩写与分类符号面板、

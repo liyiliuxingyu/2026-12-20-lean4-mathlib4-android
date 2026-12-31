@@ -46,6 +46,8 @@ certutil -hashfile lean4-android-4.39-rust.apk SHA256
 
 ## 安装
 
+> **卸载前请先备份 Lean 代码。** 卸载旧版会删除应用专属存储，包括编辑器自动保存的 `last.lean`。请先将编辑器中的代码复制到应用专属目录之外（例如共享的 Documents 或 Download 文件夹）另存为独立的 `.lean` 文件，并重新打开确认内容完整可读，再执行下面的卸载命令。应用内自动保存不能代替备份。
+
 ```powershell
 # 必须先卸载旧版（旧数据带 rc1-v6 标记，会让释放逻辑跳过 4.39 资源）
 adb uninstall com.leanandroid.runner
